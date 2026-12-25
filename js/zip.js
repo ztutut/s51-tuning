@@ -71,9 +71,9 @@ const heck = s => { const h = haut(HECK, s); return (u, v, d = 0) => { const p =
 // Zylinderteile der Simson-Werkstatt, verkleinert auf den kleinen Piaggio-Fuß
 const klein = g => { g.scale.set(.74, .87, .74); return g; };
 // geprägtes Zeichen: helle Kante über dunkler Kante
-let _sito; const sitoLogo = () => _sito ||= canvasTex(420, 300, c => {
+const _sito = {}, sitoLogo = (hell = '#6f7476', dunkel = '#0c0d0e') => _sito[hell] ||= canvasTex(420, 300, c => {
   c.lineWidth = 9; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 92px "Barlow Condensed", sans-serif';
-  for (const [d, f] of [[5, '#0c0d0e'], [0, '#6f7476']]) {
+  for (const [d, f] of [[5, dunkel], [0, hell]]) {
     c.strokeStyle = c.fillStyle = f; for (const [a, b] of [[3.5, 5.93], [.36, 2.78]]) { c.beginPath(); c.arc(210 + d, 150 + d, 122, a, b); c.stroke(); }
     c.strokeRect(18 + d, 98 + d, 384, 104); c.fillText('SITO PLUS', 210 + d, 156 + d, 350);
   }
@@ -93,10 +93,33 @@ const sitoPlus = () => {
   t.position.set(0, (A[1] + B[1]) / 2, .182); t.rotation.z = Math.atan2(A[1] - B[1], A[0] - B[0]);
   return group(box(.05, .007, .06, M.steel, [.433, .27, 0], [0, 0, .09], .003), tube([[.436, .273, 0], [.446, .25, .006], [.44, .222, .035], [.4, .228, .09], [.33, .25, .14], [.26, .278, .168], [.15, .327, .182]], .0135, k, 50), t, box(.03, .05, .012, k, [.05, .36, .14]));
 };
+// Sito Plus für Runner/NRG/Zip (S0572) nach dem Produktfoto: schwarzer Resonanzbauch, silberner Hitzeschild, fester Endtopf aus Edelstahl mit krummem Endrohr
+const sitoBauch = () => {
+  const k = M.blackHot, A = [.2, .325], B = [-.2, .372], t = group(), FL = .9; // Bauch seitlich etwas flacher
+  const form = new THREE.CatmullRomCurve3([[-.12, .034], [-.085, .04], [-.03, .057], [.03, .071], [.085, .074], [.13, .064], [.165, .044], [.185, .022], [.19, .0135]].map(q => V(q[0], q[1], 0))), pr = form.getPoints(70).map(q => [q.y, q.x]);
+  const r = x => { const i = Math.min(pr.length - 1, Math.max(1, pr.findIndex(q => q[1] >= x))), [a, b] = [pr[i - 1], pr[i]]; return a[0] + (b[0] - a[0]) * (x - a[1]) / (b[1] - a[1]); };
+  const bauch = latheZ(pr, k, 80); bauch.rotation.y = Math.PI / 2; bauch.scale.x = FL; t.add(bauch);
+  const cx = .075, RX = .1, RY = .058, ed = Math.hypot, sm = dop(std(0xb6babd, .6, .34));
+  const hoch = (x, y) => { const X = (x - cx) / RX, Y = y / RY, d = ed(X, Y), m = ed((X + .22) / .8, (Y + .12) / .86), n = ed((X + .3) / .98, (Y + .1) / 1.02), R = r(x); // zwei Bögen, vorn scharf, nach hinten auslaufend
+    return FL * Math.sqrt(Math.max(0, R * R - y * y)) + .003 + .011 * weich(1, .72, d) - weich(-.55, .35, X) * (.0075 * weich(1.03, .9, m) + .0035 * weich(1.03, .93, n)); };
+  t.add(own(net((u, v) => { const a = u * 2 * Math.PI, x = cx + Math.cos(a) * RX * v, y = Math.sin(a) * RY * v; return [x, y, hoch(x, y)]; }, 140, 70, sm), sm));
+  for (const [x, y] of [[.035, -.002], [.143, .01]]) { const z = hoch(x, y); t.add(rod([x, y, z - .004], [x, y, z + .0035], .0098, M.black, .008, 28), rod([x, y, z], [x, y, z + .0046], .0042, M.steel, .0042, 6)); }
+  const L = sitoLogo('#74797c', '#eef0f1'), lx = .118, ly = .03; t.add(bild((u, v) => { const X = (u - .5) * .026, Y = (.5 - v) * .0186, x = lx + X * .97 + Y * .24, y = ly - X * .24 + Y * .97; return [x, y, hoch(x, y) + .0008]; }, L, { metalness: .5 }));
+  // Endtopf: Edelstahlhülse mit geprägtem Zeichen, schwarze Kappen
+  const D = .05, a = -.245, b = -.108, st = std(0xc3c7c9, .9, .27);
+  t.add(own(rod([a, 0, 0], [b, 0, 0], D, st, D, 72), st), rod([b, 0, 0], [b + .006, 0, 0], D + .0008, k, .036, 60), rod([a - .008, 0, 0], [a, 0, 0], .041, k, D + .0012, 60), rod([a, 0, 0], [a + .005, 0, 0], D + .0012, k, D + .0012, 60));
+  t.add(bild((u, v) => { const w = .5 + (.5 - v) * 1.15, R = D + .0005; return [-.178 + (u - .5) * .086, Math.sin(w) * R, Math.cos(w) * R]; }, L, { metalness: .7, roughness: .3 }));
+  t.add(tube([[a, .008, 0], [a - .022, .009, 0], [a - .042, -.002, .002], [a - .054, -.024, .004]], .0125, k, 40), rod([a - .0535, -.0232, .004], [a - .0543, -.0247, .004], .0105, M.black, .0105, 28));
+  const arm = plate(shape([[.0, .05], [.09, .055], [.075, .085], [.078, .118], [.055, .126], [.025, .095]], true), .012, k, .003); arm.position.z = -.03; t.add(arm, rod([.066, .118, -.045], [.066, .118, -.005], .0125, k, .0125, 28));
+  t.position.set(0, (A[1] + B[1]) / 2, .182); t.rotation.z = Math.atan2(A[1] - B[1], A[0] - B[0]);
+  const fl = group(rod([0, -.003, 0], [0, .003, 0], .021, M.steel, .021, 6), rod([.015, -.007, 0], [.015, .007, 0], .004, M.steel, .004, 6), rod([-.015, -.007, 0], [-.015, .007, 0], .004, M.steel, .004, 6)); fl.position.set(.4, .228, .09); fl.quaternion.setFromUnitVectors(V(0, 1, 0), V(-.62, .1, .78).normalize());
+  return group(box(.05, .007, .06, M.steel, [.433, .27, 0], [0, 0, .09], .003), tube([[.436, .273, 0], [.446, .25, .006], [.44, .222, .035], [.4, .228, .09], [.34, .25, .14], [.27, .295, .17], [.185, .3265, .182]], .0135, k, 60), t, fl, box(.03, .05, .012, k, [.05, .36, .14]));
+};
 export const ZBUILD = {
   ...XBUILD, zylinder: p => klein(BUILD.zylinder(p)), kopf: p => klein(BUILD.kopf(p)),
   auspuff(p, esd) {
     if (p.look.topf === 'sitoplus') return sitoPlus();
+    if (p.look.topf === 'sitobauch') return sitoBauch();
     if (p.look.topf !== 'zip') return XBUILD.auspuff(p, esd);
     // Serientopf: schwarze Dose mit grauem Hitzeschild und drei Schrauben
     const k = M.blackHot, A = [.17, .316], B = [-.17, .418], w = Math.atan2(B[1] - A[1], B[0] - A[0]), t = group(plate(rrect(.36, .108, .05), .092, k, .034, 8)), sm = std(0x6d7174, .55, .5);
