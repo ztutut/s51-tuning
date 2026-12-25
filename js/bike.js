@@ -2,6 +2,7 @@
 // Umrisse abgenommen von Seitenfotos (Wikimedia Commons, S51 B1-3 von 1987 und B2-4 von 1980), Maßstab: Radstand 1210 mm.
 import * as THREE from 'three';
 import { PARTS } from './catalog.js';
+import { esdLogo, kappenText } from './esdlogo.js';
 import { V, mesh, group, rod, tube, varTube, latheZ, shape, plate, rrect, box, loft, guard, spring, inst, canvasTex, dispose, curve, bake } from './geo.js';
 
 const FRONT = [1.21, .275], REAR = [0, .275], WR = .268;
@@ -213,39 +214,54 @@ export const script = (t, w, h, ink = '#c9ccce', path) => { const m = std(0xffff
 
 
 // ---------- Endschalldämpfer zum Nachrüsten ----------
-const verlauf = (...f) => std(0xffffff, .9, .2, { map: canvasTex(32, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, h); f.forEach((x, i) => g.addColorStop(i / (f.length - 1), x)); c.fillStyle = g; c.fillRect(0, 0, w, h); }) });
-const gewebe = (a, b) => std(0xffffff, .25, .3, { map: canvasTex(64, 64, c => { for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) { c.fillStyle = (x + y) % 4 < 2 ? a : b; c.fillRect(x * 8, y * 8, 8, 8); } }, { repeat: [5, 7] }) });
+const verlauf = (schraeg, ...f) => std(0xffffff, .9, .2, { map: canvasTex(32, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, schraeg * w * 4, h); f.forEach((x, i) => g.addColorStop(i / (f.length - 1), x)); c.fillStyle = g; c.fillRect(0, 0, w, h); }) });
+const gewebe = (a, b, n = 1.5) => std(0xffffff, .25, .3, { map: canvasTex(64, 64, c => { for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) { c.fillStyle = (x + y) % 4 < 2 ? a : b; c.fillRect(x * 8, y * 8, 8, 8); } }, { repeat: [5 * n, 7 * n] }) });
 const _st = {}, STOFF = {
-  neo: () => verlauf('#b8862e', '#a83c8c', '#5a35b8', '#2468d0', '#25a59a', '#6a3cc0', '#c0478c', '#c79a3a'), titan: () => verlauf('#c8863a', '#a5603f', '#6b3f94', '#2c4fc0', '#3f86d8'),
-  carbon: () => gewebe('#5a5e64', '#131416'), aramid: () => gewebe('#a89a3e', '#1a1b18'),
+  neo: () => verlauf(1, '#2fa8dc', '#3f6fe0', '#8a3fd0', '#d048b8', '#e0a050', '#7ac070', '#2fa8dc', '#6a4fe0', '#c048c0'), lila: () => verlauf(1, '#4a78e0', '#5a55d8', '#8a48d0', '#c050c8', '#7a50d8', '#4a78e0', '#8a48d0'),
+  regenbogen: () => verlauf(0, '#36b4dc', '#2a90e0', '#4a50d8', '#8a48c8', '#c8607a', '#d8a040', '#c79a3a'), titan: () => verlauf(0, '#3f9ad8', '#2f86cc', '#2c58b8', '#5a3a90', '#8a4a58', '#c08048', '#b98a4a'),
+  carbon: () => gewebe('#3c4046', '#131416'), aramid: () => gewebe('#7d8440', '#15160f', 2),
 };
 const stoff = s => (typeof s === 'string' ? M[s] || (_st[s] ||= STOFF[s]()) : s === 0x1a1b1d ? M.black : ano(s));
-// Von ein (Flansch) nach aus (Endstück). form: rohr = gebogenes Endrohr, gerade = kurzer Stutzen, mx = schräg abgeschnitten, cnc = gefräste Kappe
-export function esdTopf(ein, aus, { huelse, kappe = 'steel', form = 'rohr', l = .25, r = .03, logo, ink = '#f0f0ec', farbe }) {
+// Von ein (Flansch) nach aus (Endstück). form: rohr = gebogenes Endrohr, trompete = schräger Stutzen mit Bördelrand, basic = genietete Kappe mit Rohr,
+// mx = genietete Kappe, schräg abgeschnitten, cnc = Fräskappe mit umlaufendem Schriftzug (VOCA), rt = Gusskappe mit Rippen (Stage6 R/T), krm = glatte Drehkappe. ring = Breite der Endringe
+export function esdTopf(ein, aus, { huelse, kappe = 'steel', form = 'rohr', l = .25, r = .03, logo, ring = .003, rohr = 'steel', gravur, farbe }) {
   // Wunschfarbe trifft die Hülse, bei Carbon und Farbverlauf die Kappen
   if (farbe != null) if (typeof huelse === 'number' || M[huelse]) huelse = farbe; else kappe = farbe;
   const X = V(...ein).sub(V(...aus)).normalize(), Z = V(0, 0, 1).addScaledVector(X, -X.z).normalize(), Y = Z.clone().cross(X), hoch = Math.sign(Y.y);
-  const g = group(), H = stoff(huelse), K = stoff(kappe), z = (x0, r0, x1, r1, m, n = 40) => g.add(rod([x0, 0, 0], [x1, 0, 0], r0, m, r1, n)), cnc = form === 'cnc';
+  const g = group(), H = stoff(huelse), K = stoff(kappe), E = stoff(rohr), z = (x0, r0, x1, r1, m, n = 40) => g.add(rod([x0, 0, 0], [x1, 0, 0], r0, m, r1, n)), cnc = ['cnc', 'rt', 'krm'].includes(form), niet = form === 'mx' || form === 'basic';
+  // Fläche, die der Rundung folgt und von rechts lesbar ist; b×h Meter, Mitte bei x, Winkel a
+  const schild = (tex, b, h, x, a, R, extra) => { const m = std(0xffffff, .1, .4, { transparent: true, map: tex, polygonOffset: true, polygonOffsetFactor: -2, ...extra }), q = own(mesh(new THREE.PlaneGeometry(b, h, 1, 24), m), m), p = q.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i), w = hoch * (p.getY(i) / R + a); p.setXYZ(i, x + u * hoch, Math.sin(w) * R, Math.cos(w) * R); } q.geometry.computeVertexNormals(); q.castShadow = false; g.add(q); };
   g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); g.position.set(...ein);
+  if (niet) ring = .02; else if (cnc) ring = form === 'krm' ? .022 : .008;
   z(.014, .017, 0, r, cnc ? K : M.steel); z(-.003, r, -l + .003, r, H, 56);
-  const w = cnc ? .003 : .0012; z(0, r + w, -.014, r + w, K); z(-l + .014, r + w, -l, r + w, K);
-  if (!cnc) for (const x of [-.007, -l + .007]) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .4, c = Math.cos(a), s = Math.sin(a); g.add(rod([x, c * r, s * r], [x, c * (r + .0026), s * (r + .0026)], .0022, M.raw, .0016, 8)); }
-  if (cnc) {
-    z(-l, r + w, -l - .012, r + w, K); z(-l - .012, r + w, -l - .024, r * .66, K); z(-l - .024, r * .58, -l - .034, r * .58, K); z(-l - .0335, r * .48, -l - .0345, r * .48, M.blackHot);
-    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, c = Math.cos(a) * r * .88, s = Math.sin(a) * r * .88; g.add(rod([-l - .014, c, s], [-l - .0195, c, s], .0042, M.blackHot, .0042, 14)); }
-  } else if (form === 'mx') {
-    const q = new THREE.CylinderGeometry(r, r, .02, 48); q.rotateZ(Math.PI / 2); const p = q.attributes.position;
-    for (let i = 0; i < p.count; i++) if (p.getX(i) < 0) p.setX(i, p.getX(i) - (1 + p.getY(i) * hoch / r) * .02);
-    q.computeVertexNormals(); g.add(mesh(q, M.steel, [-l - .01, 0, 0])); z(-l - .03, .012, -l - .058, .012, M.steel, 24); z(-l - .0575, .01, -l - .0585, .01, M.blackHot, 24);
-  } else {
-    z(-l, r, -l - .01, r * .6, M.steel);
-    if (form === 'gerade') { z(-l - .008, .0125, -l - .04, .0125, M.steel, 24); z(-l - .0395, .0105, -l - .0405, .0105, M.blackHot, 24); }
-    else { const e = [-l - .056, -hoch * .021, .016], f = [-l - .0575, -hoch * .0245, .0185]; g.add(tube([[-l - .006, 0, 0], [-l - .024, 0, 0], [-l - .044, -hoch * .007, .006], e], .0118, M.steel, 28), rod(e, f, .0119, M.steel, .0119, 24), rod(e, f.map((v, i) => v + (v - e[i]) * .1), .0098, M.blackHot, .0098, 24)); }
+  const w = cnc ? .0025 : .0012, rb = r + w; z(0, rb, -ring, rb, K, 56); z(-l + (cnc ? .005 : ring), rb, -l, rb, K, 56);
+  if (niet) for (const x of [-ring / 2, -l + ring / 2]) for (let i = 0; i < 12; i++) { // Nieten und Langlöcher im Wechsel, im Langloch scheint die Hülse durch
+    const a = i * Math.PI / 6 + .3, c = Math.cos(a), s = Math.sin(a), pt = (x, a, R) => [x, Math.cos(a) * R, Math.sin(a) * R];
+    if (i % 2) g.add(rod([x, c * r, s * r], [x, c * (rb + .0016), s * (rb + .0016)], .0032, M.raw, .0024, 10));
+    else g.add(tube([-.17, 0, .17].map(d => pt(x, a + d, rb - .0016)), .0026, huelse === 'carbon' ? M.black : H, 8));
   }
-  if (logo) { // Schriftzug folgt der Rundung und ist von rechts lesbar
-    const s = script(logo, .12, .03, ink), q = new THREE.PlaneGeometry(.12, .03, 1, 10), p = q.attributes.position, R = r + .0008;
-    for (let i = 0; i < p.count; i++) { const a = hoch * (p.getY(i) / R + .12); p.setXYZ(i, p.getX(i) * hoch, Math.sin(a) * R, Math.cos(a) * R); }
-    q.computeVertexNormals(); s.geometry.dispose(); s.geometry = q; s.position.x = -l * .5; g.add(s);
+  if (form === 'krm') { z(-l, rb, -l - .003, rb - .003, K, 56); z(-l - .003, r * .56, -l - .022, r * .56, K); z(-l - .0215, r * .46, -l - .0225, r * .46, M.blackHot); for (const x of [-.0045, -.018]) z(x, rb + .0003, x - .0012, rb + .0003, M.blackHot, 56); }
+  else if (cnc) {
+    const R1 = r * .74; z(-l, rb, -l - .003, rb, K, 40); z(-l - .003, rb, -l - .02, R1, K, 40); z(-l - .02, r * .6, -l - .03, r * .56, K); z(-l - .0295, r * .47, -l - .0305, r * .47, M.blackHot);
+    if (form === 'rt') for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, c = Math.cos(a), s = Math.sin(a); g.add(rod([-l - .003, c * r * .97, s * r * .97], [-l - .024, c * r * .58, s * r * .58], .0022, K, .0022, 8)); }
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI / 2.5 + .75, c = Math.cos(a) * r * .82, s = Math.sin(a) * r * .82; g.add(rod([-l - .012, c, s], [-l - .0172, c, s], .0036, M.blackHot, .0036, 14)); }
+  } else if (form === 'mx') {
+    const L = .058, r1 = r * .62, kegel = (R0, R1, m) => { const q = new THREE.CylinderGeometry(R0, R1, L, 48, 1, true); q.rotateZ(-Math.PI / 2); const p = q.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) < 0) p.setX(i, p.getX(i) - p.getY(i) * hoch * .75); q.computeVertexNormals(); g.add(mesh(q, m, [-l - L / 2, 0, 0])); };
+    kegel(rb, r1, M.steel); const innen = _st.innen ||= std(0x0b0b0c, .3, .8, { side: THREE.BackSide }); kegel(rb - .001, r1 - .001, innen); z(-l - .006, r * .9, -l - .007, r * .9, M.blackHot);
+  } else if (form === 'basic') {
+    z(-l, rb, -l - .008, r * .86, M.steel); z(-l - .008, r * .86, -l - .014, r * .5, M.steel); const e = [-l - .062, -hoch * .012, 0]; g.add(tube([[-l - .01, 0, 0], [-l - .024, -hoch * .001, 0], e], .0125, E, 24), rod([-l - .0615, -hoch * .0118, 0], [-l - .0625, -hoch * .0122, 0], .0113, M.blackHot, .0113, 24));
+  } else if (form === 'trompete') {
+    z(-l, r, -l - .002, r * .93, M.steel, 56); const d = V(-1, -hoch * .42, 0).normalize(), pt = (k, u = 0) => [-l + d.x * k + u * -d.y * hoch, d.y * k, 0];
+    g.add(rod(pt(-.004), pt(.036), .0162, E, .0148, 32), rod(pt(.036), pt(.041), .0148, E, .0186, 32), rod(pt(.041), pt(.0425), .0186, E, .0186, 32), rod(pt(.0422), pt(.043), .0143, M.blackHot, .0143, 32));
+  } else {
+    z(-l, r, -l - .003, r * .95, K); z(-l - .003, r * .55, -l - .006, r * .42, E);
+    const e = [-l - .056, -hoch * .021, .016], f = [-l - .0575, -hoch * .0245, .0185]; g.add(tube([[-l - .003, 0, 0], [-l - .022, 0, 0], [-l - .044, -hoch * .007, .006], e], .0118, E, 28), rod(e, f, .0119, E, .0119, 24), rod(e, f.map((v, i) => v + (v - e[i]) * .1), .0098, M.blackHot, .0098, 24));
+  }
+  if (logo) { const o = esdLogo(logo); schild(o.tex, o.b, o.h, -l * o.x, o.a, r + .0006, { metalness: o.m, roughness: o.r }); }
+  if (gravur) for (let k = 0; k < 3; k++) { // läuft um die Kappenschräge
+    const m = std(0xffffff, .2, .4, { transparent: true, map: kappenText(gravur), polygonOffset: true, polygonOffsetFactor: -2 }), q = own(mesh(new THREE.PlaneGeometry(.03, 1, 16, 1), m), m), p = q.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { const v = p.getY(i) * .55 + .5, a = k * 2.1 + .9 - p.getX(i) / r, R = r * .74 + (rb - r * .74) * v + .0007; p.setXYZ(i, -l - .02 + .017 * v, Math.sin(a) * R, Math.cos(a) * R); }
+    q.geometry.computeVertexNormals(); q.castShadow = false; g.add(q);
   }
   return g;
 }

@@ -687,7 +687,7 @@ function frame(now) {
 document.addEventListener('visibilitychange', () => { if (F) { for (const k in ein) ein[k] = 0; document.hidden ? snd.ruhe() : snd.init(); return; } if (document.hidden && run.phase !== 'aus' && run.phase !== 'auslauf') { stopEngine(); if (screen === 'dyno') render(); } });
 
 async function boot() {
-  await Promise.all(['600', '700'].map(w => document.fonts.load(`${w} 40px "Barlow Condensed"`))).catch(() => {});
+  await Promise.all(['600 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', '600 40px Barlow'].map(f => document.fonts.load(f))).catch(() => {});
   await new Promise(r => setTimeout(r, 30));
   env = environment(R); scene.environment = env; scene.environmentIntensity = .75;
   shop3d = new Workshop(scene); mount(); initSmoke();

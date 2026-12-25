@@ -131,7 +131,7 @@ export const XBUILD = {
   },
   vergaser(p) { const g = BUILD.vergaser(p); g.scale.multiplyScalar(.82 + (p.d - 12) * .012); return g; },
   auspuff(p, esd) {
-    const { type, mat, belly = .05, end, logo, topf, seg } = p.look, g = group(), kopf = [[.436, .273, 0], [.446, .25, .006], [.44, .222, .035]];
+    const { type, mat, belly = .05, topf, seg } = p.look, g = group(), kopf = [[.436, .273, 0], [.446, .25, .006], [.44, .222, .035]];
     g.add(box(.05, .007, .06, M.steel, [.433, .27, 0], [0, 0, LAGE + Math.PI / 2], .003));
     if (type === 'serie') { // ovaler Topf quer über dem Hinterrad; je nach Hersteller mit eigener Blende
       const A = [.232, .333, .2], B = [-.06, .462, .205], w = Math.atan2(B[1] - A[1], B[0] - A[0]), L = .325, k = std(0x1d1e20, .1, .6), t = group();
@@ -156,10 +156,8 @@ export const XBUILD = {
     const rad = t => { const i = Math.max(1, R.findIndex(q => q[0] >= t)), [a, b] = [R[i - 1], R[i]]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); };
     g.add(varTube(pfad, R, m, 170, mat === 'black' ? null : far, 30)); const c = curve(pfad);
     for (const t of naht) { const q = mesh(new THREE.TorusGeometry(rad(t), .0013, 6, 40), mat === 'black' ? M.black : M.raw); q.position.copy(c.getPointAt(t)); q.quaternion.setFromUnitVectors(V(0, 0, 1), c.getTangentAt(t)); g.add(q); }
-    const a = [-.075, .467, .211], b = [.175, .372, .204], q = t => a.map((v, i) => v + (b[i] - v) * t), em = end === 'alu' ? M.alu : end === 'carbon' ? carbon() : end === 0x1a1b1d ? M.black : ano(end);
-    if (esd) { g.add(esdTopf(q(.03), b, esd), box(.02, .05, .012, M.steel, [.085, .372, .185], [0, 0, .3])); return g; }
-    g.add(rod(q(.06), q(.94), .0335, em, .0335, 40), rod(q(.1), q(.02), .035, M.steel, .024, 36), rod(q(.9), q(.98), .035, M.steel, .026, 36), rod(q(.58), q(.64), .0352, M.black, .0352, 36), box(.02, .05, .012, M.steel, [.085, .372, .185], [0, 0, .3]), tube([q(.96), q(1.06), [.215, .365, .212], [.232, .372, .228]], .0118, M.steel, 24));
-    if (logo) { const l = script(logo, .1, .025, end === 'alu' ? '#1a1b1d' : '#f0f0ec'), e = q(.36); l.position.set(e[0], e[1], e[2] + .0355); l.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(l); }
+    const a = [-.075, .467, .211], b = [.175, .372, .204], q = t => a.map((v, i) => v + (b[i] - v) * t);
+    g.add(esdTopf(q(.03), b, esd || p.look.esd), ...(esd ? [] : [.72, .8]).map(t => rod(q(t), q(t + .035), .0322, M.steel, .0322, 40)), box(.02, .05, .012, M.steel, [.085, .372, .185], [0, 0, .3]));
     return g;
   },
   filter(p) {

@@ -67,7 +67,7 @@ export const VBUILD = {
     for (let i = 0; i < 5; i++) g.add(box(.03, .003, .001, M.black, [-.035, -.002 + i * .006, .0352 * w], null, .0004)); return g;
   },
   auspuff(p, esd) {
-    const { type, mat, belly = .05, end, logo, ink, seg } = p.look, g = group(box(.052, .008, .046, M.steel, [.147, .323, Zm], [0, 0, .62], .003));
+    const { type, mat, belly = .05, seg } = p.look, g = group(box(.052, .008, .046, M.steel, [.147, .323, Zm], [0, 0, .62], .003));
     if (type === 'serie') { // flacher Topf quer unter dem Boden, Endrohr links nach hinten
       const k = M.blackHot; g.add(tube([...KRUEMMER, [.215, .222, .07]], .0125, k, 40), own(loft([[-.105, 0, .1, .045, 3], [-.095, .002, .134, .066, 3], [-.03, .006, .15, .078, 3], [.05, .006, .15, .078, 3], [.075, .003, .134, .064, 3], [.085, 0, .1, .045, 3]], k, { nx: 24, nt: 44 }), k));
       g.children[2].rotation.y = -Math.PI / 2; g.children[2].position.set(.27, .186, 0);
@@ -78,7 +78,8 @@ export const VBUILD = {
     const R = [[0, .0135], [.2, .0155], [.36, .023], [.56, belly * .88], [.64, belly], [.75, belly], [.92, .014], [1, .012]], rad = t => { const i = Math.max(1, R.findIndex(q => q[0] >= t)), [a, b] = [R[i - 1], R[i]]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); }, c = curve(pfad);
     const b = varTube(pfad, R, m, 170, bunt ? far : null, 30); g.add(mat === 'weiss' ? own(b, m) : b);
     for (const t of [.2, .36, .56, .64, .75, .92, ...(seg ? [.28, .46, .82, .87] : [])]) { const q = mesh(new THREE.TorusGeometry(rad(t), .0013, 6, 40), bunt ? M.raw : M.black); q.position.copy(c.getPointAt(t)); q.quaternion.setFromUnitVectors(V(0, 0, 1), c.getTangentAt(t)); g.add(q); }
-    g.add(links([-.075, .197, -.153], [-.3, .232, -.158], esd || { huelse: end === 'alu' ? 'alu' : end, form: 'gerade', l: .2, r: .029, logo, ink: ink || (end === 'alu' ? '#1a1b1d' : '#f0f0ec') }), box(.012, .07, .02, M.steel, [-.03, .235, -.12], [.5, 0, 0], .002)); return g;
+    const topf = esd || p.look.esd; // ohne Endtopf bleibt es wie in echt beim schlichten Endrohr
+    g.add(topf ? links([-.075, .197, -.153], [-.3, .232, -.158], topf) : tube([[-.07, .197, -.153], [-.13, .2, -.155], [-.21, .19, -.156]], .012, mat === 'weiss' ? M.black : m, 24), box(.012, .07, .02, M.steel, [-.03, .235, -.12], [.5, 0, 0], .002)); return g;
   },
 };
 const setz = (x, y, z, r = 0) => g => { g.position.set(x, y, z); g.rotation.z = r; return g; }, B = ['haube'];
