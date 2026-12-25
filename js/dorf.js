@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mesh, group, rod, canvasTex, bake } from './geo.js';
 import { std, blatt, rnd } from './welt.js';
-import { STRASSEN } from './wege.js';
+import { STRASSEN, TEICH } from './wege.js';
 
 const DOPPEL = { side: THREE.DoubleSide };
 // Quader mit Textur im Metermaß (m = Kachelgröße), damit Putz und Ziegel überall gleich groß sind
@@ -40,7 +40,7 @@ export class Doerfer {
     const S = STRASSEN; for (const [k, w, von, bis] of [['zweitakthausen', S.ring, 690, 960], ['kolbenrode', S.ring, 1230, 1480], ['auspuffingen', S.nord, 380, 700], ['waldsee', S.muehle, 200, 350]]) { this.w.auf = w; this[k](von, bis); this.w.auf = w; this.fertig(von, bis); }
     this.w.auf = S.ring;
   }
-  fertig(von, bis) { if (this.w.auf.orte.length) for (let i = 0; i < 90; i++) this.w.auf.garten.push([von - 20 + rnd() * (bis - von + 40), (i % 2 ? 1 : -1) * (26 + rnd() * 38)]); const p = this.w.ort((von + bis) / 2); bake(this.g); this.w.scene.add(this.g); this.w.fern.push([this.g, p.x, p.z, 800]); this.g = group(); } // je Dorf wenige Netze
+  fertig(von, bis) { if (this.w.auf.orte.length) for (let i = 0; i < 90; i++) this.w.auf.garten.push([von - 20 + rnd() * (bis - von + 40), (i % 2 ? 1 : -1) * (26 + rnd() * 38)]); const p = this.w.ort((von + bis) / 2); for (const o of this.g.children) this.w.feste(o); bake(this.g); this.w.scene.add(this.g); this.w.fern.push([this.g, p.x, p.z, 800]); this.g = group(); } // je Dorf wenige Netze
   // Stellt etwas an die Straße: Vorderseite (+z) zeigt zur Fahrbahn. laengs verschiebt entlang der Straße, r = Sperrkreis für Bäume
   stell(o, s, q, { dreh = 0, laengs = 0, y = 0, r = 0 } = {}) {
     const p = this.w.ort(s, q, y), a = this.w.winkel(s); p.x += Math.cos(a) * laengs; p.z += Math.sin(a) * laengs;
@@ -138,7 +138,7 @@ export class Doerfer {
       this.stell(g, 806, -24, { r: 17 }); this.zaun(806, -10, 30, 2);
     }
     { // Dorfteich mit Bank
-      const p = this.w.ort(768, 19); this.w.see(p.x, p.z, 10, 7.5, .3); const b = group(quader(1.7, .06, .42, m.holz, 0, .45), quader(1.7, .4, .05, m.holz, 0, .75, -.2)); for (const x of [-.7, .7]) b.add(quader(.1, .45, .4, m.beton, x, .22)); this.stell(b, 768, 7.6, { dreh: Math.PI }); this.w.auf.garten.push([757, 24], [781, 25], [760, 9.5]);
+      this.w.see(...TEICH); const b = group(quader(1.7, .06, .42, m.holz, 0, .45), quader(1.7, .4, .05, m.holz, 0, .75, -.2)); for (const x of [-.7, .7]) b.add(quader(.1, .45, .4, m.beton, x, .22)); this.stell(b, 768, 7.6, { dreh: Math.PI }); this.w.auf.garten.push([757, 24], [781, 25], [760, 9.5]);
     }
     { // Feuerwehr
       const g = this.haus({ B: 13, T: 9, st: 1, wand: 5, dach: 0, laeden: true, dh: 3.4 }), tor = x => { g.add(quader(3.5, 2.75, .1, m.rahmen, x, 1.4, 4.5), quader(3.2, 2.6, .12, m.rot, x, 1.3, 4.52)); for (const y of [.7, 1.4]) g.add(quader(3.2, .05, .14, m.weiss, x, y, 4.53)); for (const q of [-1, -.33, .33, 1]) g.add(quader(.62, .45, .14, m.glas, x + q * 1.15, 2.1, 4.54)); };

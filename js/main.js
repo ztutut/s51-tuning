@@ -7,9 +7,9 @@ import { Aerox } from './aerox.js';
 import { Zip } from './zip.js';
 import { Vespa } from './vespa.js';
 import { Strecke } from './strecke.js';
-import { STRASSEN, kreuzung, weiter } from './wege.js';
+import { STRASSEN, stelle, zurStrasse } from './wege.js';
 import { Fahrer } from './fahrer.js';
-import { start, schritt, balance, KIPP, RAND } from './fahrt.js';
+import { start, schritt, stoss, balance, KIPP } from './fahrt.js';
 import { Workshop, environment, LIFT_X, DYNO_X } from './workshop.js';
 import { Netz, packe, pruefName, pruefCode, neuerCode } from './netz.js';
 import { Mitfahrer } from './mitfahrer.js';
@@ -87,12 +87,13 @@ gl.addEventListener('pointerdown', e => { ptr.set(e.pointerId, [e.clientX, e.cli
 gl.addEventListener('pointermove', e => {
   const o = ptr.get(e.pointerId); if (!o) return;
   const dx = e.clientX - o[0], dy = e.clientY - o[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]);
-  if (ptr.size === 1) { goal.yaw -= dx * .0075; goal.pitch = THREE.MathUtils.clamp(goal.pitch + dy * .005, -.12, 1.2); }
+  if (F && ptr.size === 1) { blick.dreh -= dx * .0065; blick.hebe = THREE.MathUtils.clamp(blick.hebe + dy * .005, kam ? -1.1 : -.3, 1.3); }
+  else if (ptr.size === 1) { goal.yaw -= dx * .0075; goal.pitch = THREE.MathUtils.clamp(goal.pitch + dy * .005, -.12, 1.2); }
   else { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; }
 });
 for (const t of ['pointerup', 'pointercancel']) gl.addEventListener(t, e => { ptr.delete(e.pointerId); pinch = 0; });
 gl.addEventListener('wheel', e => { e.preventDefault(); zoom(1 + e.deltaY * .001); }, { passive: false });
-const zoom = f => { goal.dist = THREE.MathUtils.clamp(goal.dist * f, .6, 3.6); };
+const zoom = f => { if (F) blick.weit = THREE.MathUtils.clamp(blick.weit * f, .45, 4); else goal.dist = THREE.MathUtils.clamp(goal.dist * f, .6, 3.6); };
 
 // ---------- Animationen ----------
 const tweens = new Set();
@@ -146,7 +147,7 @@ $('grip').addEventListener('click', () => fold(!$('sheet').classList.contains('d
 let vi = 0;
 $('view').addEventListener('click', () => {
   if (job) return;
-  if (F) { kam = (kam + 1) % 3; toast(['Verfolger', 'Seitlich', 'Helmkamera'][kam]); return; }
+  if (F) { kam = 1 - kam; geradeaus(); toast(['Verfolger', 'Ego-Perspektive'][kam]); return; }
   const V = [['Rechte Seite', 0, .1], ['Schräg vorn', .95, .16], ['Vorn', 1.57, .12], ['Linke Seite', 3.1416, .1], ['Hinten', -1.45, .16], ['Von oben', .4, .95]];
   const [n, y, p] = V[vi++ % V.length]; bikeLook(y, p, 2.6); toast(n);
 });
@@ -509,7 +510,8 @@ function smoke(dt, rate) {
 
 // ---------- Fahren ----------
 const lage = new THREE.Group(), neigung = new THREE.Group(), nick = new THREE.Group(); lage.add(neigung); neigung.add(nick); // Ort und Richtung > Schräglage > Wheelie um die Hinterachse
-const ein = { gas: 0, bremse: 0, links: 0, rechts: 0, zieh: 0 }, blick = { yaw: 0, seite: .3, fov: 60 };
+const ein = { gas: 0, bremse: 0, links: 0, rechts: 0, lenk: 0, zieh: 0 }, blick = { yaw: 0, seite: .24, fov: 60, dreh: 0, hebe: 0, weit: 1 }; // dreh, hebe, weit: mit dem Finger verstellt
+const geradeaus = () => { blick.dreh = blick.hebe = 0; blick.weit = 1; };
 let F = null, welt, fahrer, fE, kam = 0;
 async function los() {
   if (S.damaged) return toast('Kolbenklemmer. Erst auf dem Prüfstand reparieren.');
@@ -518,7 +520,7 @@ async function los() {
   if (bike.lid) await wait(.55); // Haube ist erst dann wieder unten
   const p = bike.root.position; bike.zuhause = p.clone(); bike.legs.visible = false;
   nick.add(bike.root); nick.position.y = bike.R; p.set(0, -bike.R, 0); bike.shake(0, 0); fahrer.setz(bike, S.bike);
-  fE = setup(S.build, S.tune); F = start(); F.auf = STRASSEN.ring; if (netz.leute.size) F.s = F.auf.n - 3 - Math.random() * 20; schaltart(); F.lenk = 0; F.top = 0; blick.yaw = F.auf.winkel(F.s);
+  fE = setup(S.build, S.tune); F = { ...start(), ...stelle(STRASSEN.ring, netz.leute.size ? -3 - Math.random() * 20 : 0) }; schaltart(); F.lenk = F.top = F.y = 0; blick.yaw = F.w; geradeaus(); ptr.clear();
   screen = 'fahren'; document.body.dataset.screen = screen; render(true); resize();
   snd.setHalle(false); snd.enginePrepare(klang()); snd.sfx('kick'); await wait(.35); snd.engineStart(klang()); busy = false;
   if (F.hand && !S.wheelie) toast('Schalte mit „Gang +“, wenn die Taste leuchtet.');
@@ -545,6 +547,14 @@ for (const b of document.querySelectorAll('[data-ein]')) {
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => an(0));
   b.addEventListener('contextmenu', e => e.preventDefault());
 }
+// Lenkfeld: je weiter der Daumen von der Mitte weg ist, desto stärker
+{
+  const el = $('lenk'); let finger = null; const an = v => { ein.lenk = v; el.classList.toggle('on', finger != null); el.style.setProperty('--l', v); el.setAttribute('aria-valuenow', Math.round(v * 100)); };
+  const zieh = e => { if (e.pointerId !== finger) return; const r = el.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width * .4); an(Math.sign(x) * Math.min(1, Math.abs(x)) ** 1.3); };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); if (finger != null) return; snd.init(); finger = e.pointerId; try { el.setPointerCapture(finger); } catch { /* Zeiger schon weg */ } zieh(e); });
+  el.addEventListener('pointermove', zieh); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, e => { if (e.pointerId === finger) { finger = null; an(0); } });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
 const TASTEN = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'bremse', KeyS: 'bremse', ArrowLeft: 'links', KeyA: 'links', ArrowRight: 'rechts', KeyD: 'rechts', Space: 'zieh' };
 for (const [t, v] of [['keydown', 1], ['keyup', 0]]) addEventListener(t, e => { if ($('netz').open) return; if (v && !e.repeat && (e.code === 'KeyE' || e.code === 'KeyQ')) schalte(e.code === 'KeyE' ? 1 : -1); const k = TASTEN[e.code]; if (!F || !k) return; e.preventDefault(); if (!e.repeat) ein[k] = v; });
 
@@ -558,35 +568,49 @@ function melde(ev) {
     const m = Math.floor(F.letzter), neu = m > S.wheelie; if (m < 2) return;
     if (neu) { S.wheelie = m; save(); }
     if (!fahrZiele({ wheelie: m, tempo: F.top })) toast(`${ev === 'hart' ? 'Harte Landung. ' : ''}Wheelie ${m} m${neu ? ', neuer Rekord' : ''}`);
-  } else if (ev === 'sturz') { snd.sfx('seize'); toast('Überschlag! Früher vom Gas oder kurz bremsen.'); }
+  } else if (ev === 'aufprall') { snd.sfx('seize'); toast('Autsch! Das war zu schnell.'); }
+  else if (ev === 'nass') { snd.sfx('seize'); toast('Abgesoffen! Weiter geht es auf der Straße.'); neuAuf(zurStrasse(F.x, F.z)); }
+  else if (ev === 'sturz') { snd.sfx('seize'); toast('Überschlag! Früher vom Gas oder kurz bremsen.'); }
   else if (ev === 'zuviel') toast(`Zu schnell für den ${F.gang}. Gang, der Motor würde überdrehen.`);
   else if (ev === 'klemmer') { S.damaged = true; save(); snd.sfx('seize'); snd.engineStop(); toast('Kolbenklemmer! Zurück in die Werkstatt.'); }
 }
+const MITTE = [140, 180], ENDE = 1050; // die Wiese reicht weiter, damit man ihren Rand nie sieht
+const neuAuf = ({ x, z, w }) => { F = { ...start(), x, z, w, y: F.y, lenk: 0, top: F.top, hand: F.hand }; };
+const innen = (k, q) => { const x = q.x - k.x, z = q.z - k.z, C = Math.cos(k.a), S = Math.sin(k.a); return Math.abs(x * C + z * S) < k.l + .25 && Math.abs(z * C - x * S) < k.b + .25; };
 const v4 = new THREE.Vector3(), weich = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 function fahrTick(dt, time) {
-  F.lenk += (ein.rechts - ein.links - F.lenk) * Math.min(1, dt * 7);
+  const tasten = ein.rechts - ein.links; F.lenk += ((tasten || ein.lenk) - F.lenk) * Math.min(1, dt * (tasten ? 3 : 10)); // Tasten kennen nur ganz oder gar nicht, darum sanfter
   const n = Math.max(1, Math.ceil(dt * 120)), befehl = { gas: busy ? 0 : ein.gas, bremse: ein.bremse, lenk: F.lenk, zieh: ein.zieh };
-  F.rand = Math.max(F.auf.rand(F.s), Math.min(F.rand, RAND) - dt * 6);
-  for (let i = 0; i < n; i++) { const s = F.s, ev = schritt(fE, F, befehl, F.auf.kr(s), dt / n); weiter(F, s, F.lenk); if (ev) melde(ev); }
+  const boden = welt.belag(F.x, F.z), fest = welt.nah(F.x, F.z);
+  for (let i = 0; i < n; i++) for (const ev of [schritt(fE, F, befehl, boden, dt / n), stoss(F, fest)]) if (ev) melde(ev);
+  if (Math.abs(F.x - MITTE[0]) > ENDE || Math.abs(F.z - MITTE[1]) > ENDE) { F.x = THREE.MathUtils.clamp(F.x, MITTE[0] - ENDE, MITTE[0] + ENDE); F.z = THREE.MathUtils.clamp(F.z, MITTE[1] - ENDE, MITTE[1] + ENDE); if (F.v > 1) toast('Hier ist die Karte zu Ende.'); F.v = 0; }
   if (F.v * 3.6 > F.top) { F.top = F.v * 3.6; if (F.top >= 80) fahrZiele({ tempo: F.top }); }
-  if (F.sturz > 1.9) F = { ...start(), auf: F.auf, s: F.s, n: F.n, lenk: 0, top: F.top, hand: F.hand };
+  if (F.sturz > 1.9) neuAuf(F);
   // Fahrzeug: nach dem Überschlag kippt es auf die Seite
-  const um = weich((F.sturz - .3) / .5), a = F.auf.winkel(F.s), th = F.th * (1 - um * .95), gras = Math.abs(F.n) > 3.1 && F.v > 1;
-  lage.position.copy(F.auf.ort(F.s, F.n)); lage.rotation.y = -(a + F.psi); neigung.rotation.x = F.lean + um * 1.32; nick.rotation.z = th;
-  if (gras || F.auf.holpert(F.s)) lage.position.y += Math.sin(time * 31) * (gras ? .008 : .003) * Math.min(1, F.v / 6);
-  bike.spin(F.v * dt / bike.R); F.vorn = F.th > .02 ? (F.vorn ?? F.v) * Math.exp(-dt * .5) : F.v; bike.slots.vr.rotation.z -= F.vorn * dt / bike.R;
+  const um = weich((F.sturz - .3) / .5), a = F.w, th = F.th * (1 - um * .95);
+  F.y += (boden.y - F.y) * (1 - Math.exp(-dt * (boden.art === 'wasser' ? 3 : 14))); lage.position.set(F.x, F.y, F.z); lage.rotation.y = -a; neigung.rotation.x = F.lean + um * 1.32; nick.rotation.z = th;
+  lage.position.y += (Math.sin(time * 31) + Math.sin(time * 19.3) * .8) * boden.rau * Math.min(1, F.v / 6);
+  bike.spin((F.v - F.schub) * dt / bike.R); F.vorn = F.th > .02 ? (F.vorn ?? F.v) * Math.exp(-dt * .5) : F.v - F.schub; bike.slots.vr.rotation.z -= F.vorn * dt / bike.R;
   bike.gauge(F.v * 3.6, F.aus ? 0 : F.rpm); bike.shake(calm || F.aus ? 0 : .0006 + F.gas * .0008, time);
-  fahrer.haltung(F.rueck, F.th, F.v); fahrer.kopf.visible = kam !== 2;
+  fahrer.haltung(F.rueck, F.th, F.v); fahrer.kopf.visible = !kam;
   const gain = PARTS[S.build.auspuff].gain * 3 * Math.exp(-(((F.rpm / fE.rp - .97) / .16) ** 2)); const last = F.pause > 0 ? 0 : F.gas; snd.engineSet(F.rpm, last, last * gain); // beim Schalten kurz Gas weg
   smoke(dt, F.aus ? 0 : .2 + F.gas * .6);
   // Kamera
-  const c = welt.cam, d = 1 - Math.exp(-dt * 6), hoch = H > W; blick.yaw += (a + F.psi * .5 - blick.yaw + Math.PI * 200 + Math.PI) % (Math.PI * 2) * d - Math.PI * d;
-  blick.seite += ((kam === 1 ? 1.45 : .24 + Math.min(F.th, .8) * .8) - blick.seite) * (1 - Math.exp(-dt * 3)); blick.fov += ((kam === 2 ? 72 : hoch ? 58 : 48) + Math.min(12, F.v * .5) - blick.fov) * d;
-  c.fov = blick.fov; c.aspect = W / H; c.setViewOffset(W, H, 0, kam === 2 ? 0 : H * (hoch ? .07 : .04), W, H);
+  const c = welt.cam, d = 1 - Math.exp(-dt * 6), hoch = H > W; blick.yaw += Math.atan2(Math.sin(a - blick.yaw), Math.cos(a - blick.yaw)) * d;
+  blick.seite += (.24 + Math.min(F.th, .8) * .8 - blick.seite) * (1 - Math.exp(-dt * 3)); blick.fov += ((kam ? 72 : hoch ? 58 : 48) + Math.min(12, F.v * .5) - blick.fov) * d;
+  c.fov = blick.fov; c.aspect = W / H; c.setViewOffset(W, H, 0, kam ? 0 : H * (hoch ? .07 : .04), W, H);
   const vor = v3.set(Math.cos(a), 0, Math.sin(a));
-  if (kam === 2) { fahrer.kopf.getWorldPosition(c.position); c.position.addScaledVector(vor, .1); c.lookAt(v4.copy(c.position).addScaledVector(vor, 10).setY(c.position.y - 2.8 + F.th * 5)); c.rotateZ(-F.lean * .5); }
-  else { const y = blick.yaw + Math.PI + blick.seite, r = (hoch ? kam ? 5 : 4.3 : 3.5) + F.v * .02 + F.th * .7; v4.copy(lage.position).addScaledVector(vor, (kam ? .55 : .3) - F.th * .75).setY((hoch ? 1.15 : .95) + F.th * .35); c.position.set(v4.x + Math.cos(y) * r, 1.5 - (kam === 1 ? .35 : 0), v4.z + Math.sin(y) * r); c.lookAt(v4); }
-  welt.folge(lage.position, vor); mitfahren(dt); wegweiser(time);
+  if (kam) { // Augen des Fahrers: neigen sich halb mit, damit der Horizont ruhig bleibt
+    fahrer.kopf.getWorldPosition(c.position); c.position.addScaledVector(vor, .1); const y = a + blick.dreh, p = THREE.MathUtils.clamp(-.46 + F.th * .5 + blick.hebe, -1.4, 1.3);
+    c.lookAt(v4.set(c.position.x + Math.cos(y) * Math.cos(p), c.position.y + Math.sin(p), c.position.z + Math.sin(y) * Math.cos(p))); c.rotateZ(-F.lean * .5 * Math.cos(blick.dreh));
+  } else {
+    const y = blick.yaw + Math.PI + blick.seite - blick.dreh, p = THREE.MathUtils.clamp((hoch ? .08 : .16) + blick.hebe, -.2, 1.45); let r = ((hoch ? 4.3 : 3.5) + F.v * .02 + F.th * .7) * blick.weit;
+    v4.copy(lage.position).addScaledVector(vor, .3 - F.th * .75).setY((hoch ? 1.15 : .95) + F.th * .35);
+    const bei = t => c.position.set(v4.x + Math.cos(y) * Math.cos(p) * t, Math.max(.25, v4.y + Math.sin(p) * t), v4.z + Math.sin(y) * Math.cos(p) * t);
+    for (let t = .8; t < r; t += .3) { const q = bei(t); if (welt.nah(q.x, q.z).some(k => k.h > q.y && innen(k, q))) { r = Math.max(.8, t - .3); break; } } // nicht durch Hauswände schauen
+    blick.r = Math.min(r, (blick.r ?? r) + dt * 6); bei(blick.r); c.lookAt(v4);
+  }
+  welt.folge(lage.position, vor); welt.halme(F.x, F.z); mitfahren(dt); karte(time);
   // Anzeige
   $('kmh').textContent = Math.round(F.v * 3.6); $('gang').textContent = `${fE.p.vario ? 'Vario' : F.gang + 1 + '. Gang'}, ${(Math.round(F.aus ? 0 : F.rpm / 100) * 100).toLocaleString('de-DE')} U/min`;
   const w = F.th > .06 && !F.sturz; $('wheel').classList.toggle('an', w); if (w) { $('wm').textContent = `${Math.floor(F.weg)} m`; $('zeiger').style.left = Math.min(100, F.th / KIPP * 100) + '%'; }
@@ -595,26 +619,19 @@ function fahrTick(dt, time) {
 }
 $('zone').style.cssText = `left:${(balance() - .24) / KIPP * 100}%;width:${.44 / KIPP * 100}%`;
 
-// Kreuzung voraus: Ziele zum Antippen, dazu Karte und Wenden
-let kreuz = null, karteT = 0, grund;
-function wegweiser(time) {
-  const n = F.auf.nach ? null : kreuzung(F.auf, F.s), k = n && n.d < 90 ? n.k : null, el = $('abbiegen');
-  if (k !== kreuz) {
-    kreuz = k; F.wahl = null; el.hidden = !k; el.textContent = '';
-    if (k) for (const [r, pf] of [['links', '←'], ['gerade', '↑'], ['rechts', '→']]) { const name = k[r]?.name || (r === 'gerade' && k.vorn); if (!name) continue; const b = document.createElement('button'), z = document.createElement('b'); z.textContent = pf; b.append(z, name); b.dataset.wahl = r; el.append(b); }
-  }
-  const r = F.lenk > .6 ? 'rechts' : F.lenk < -.6 ? 'links' : ''; if (k?.[r] && n.d < 45) F.wahl = r; // kurz vor der Kreuzung reicht ein Tipp auf die Lenkung
-  if (k) for (const b of el.children) b.setAttribute('aria-pressed', b.dataset.wahl === (F.wahl || (k.ende ? '' : 'gerade')));
-  el.style.visibility = F.th > .06 ? 'hidden' : ''; $('wenden').hidden = F.v > 2 || !!F.auf.nach || !!F.sturz;
+// Karte und Wenden
+let karteT = 0, grund;
+function karte(time) {
+  $('wenden').hidden = F.v > 1 || !!F.sturz;
   if (time - karteT < .1) return; karteT = time;
   const c = $('karte').getContext('2d'), X = x => 8 + (x + 565) * .16, Z = z => 8 + (z + 370) * .16;
   if (!grund) { grund = document.createElement('canvas'); grund.width = 240; grund.height = 190; const g = grund.getContext('2d'); g.lineJoin = 'round'; for (const w of Object.values(STRASSEN)) { g.beginPath(); for (let i = 0; i < w.p.length; i += 4) g.lineTo(X(w.p[i].x), Z(w.p[i].z)); w.zu ? g.closePath() : g.lineTo(X(w.p.at(-1).x), Z(w.p.at(-1).z)); g.lineWidth = w.art === 'land' ? 4 : 2.5; g.strokeStyle = w.art === 'feld' ? '#cdb488' : '#fff'; g.stroke(); } }
   c.clearRect(0, 0, 240, 190); c.drawImage(grund, 0, 0);
-  const punkt = (p, f, r) => { c.beginPath(); c.arc(X(p.x), Z(p.z), r, 0, 7); c.fillStyle = f; c.fill(); c.lineWidth = 2; c.strokeStyle = '#0d1418'; c.stroke(); };
-  for (const [id, m] of mit) { const s = netz.leute.get(id)?.stand; if (s) punkt(s.auf.ort(s.s), hex(m.farbe), 7); } punkt(lage.position, '#e0301c', 8);
+  const rand = (x, w) => Math.min(w - 12, Math.max(12, x)), punkt = (p, f, r) => { c.beginPath(); c.arc(rand(X(p.x), 240), rand(Z(p.z), 190), r, 0, 7); c.fillStyle = f; c.fill(); c.lineWidth = 2; c.strokeStyle = '#0d1418'; c.stroke(); };
+  for (const [id, m] of mit) { const s = netz.leute.get(id)?.stand; if (s) punkt(s, hex(m.farbe), 7); }
+  c.save(); c.translate(rand(X(F.x), 240), rand(Z(F.z), 190)); c.rotate(F.w); c.beginPath(); for (const [x, y] of [[13, 0], [-9, 9], [-5, 0], [-9, -9]]) c.lineTo(x, y); c.closePath(); c.fillStyle = '#e0301c'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); c.restore();
 }
-$('abbiegen').addEventListener('click', e => { const b = e.target.closest('[data-wahl]'); if (b && F) F.wahl = b.dataset.wahl; });
-$('wenden').addEventListener('click', () => { if (!F || F.auf.nach || F.v > 2) return; const w = F.auf, u = w.u(F.s); F.auf = w.her; F.s = (w.n - u) % (w.zu ? w.n : Infinity); F.psi = 0; F.lean = 0; });
+$('wenden').addEventListener('click', () => { if (F && F.v <= 1 && !F.sturz) { F.w += Math.PI; F.dreh = F.v = 0; } });
 
 // ---------- Mit Freunden fahren ----------
 const mit = new Map(); let ich = ''; try { ich = localStorage.getItem('s51-name') || ''; } catch { /* privater Modus */ }
@@ -635,7 +652,7 @@ function leute() {
   const l = $('nleute'); l.textContent = '';
   for (const p of netz.leute.values()) {
     const li = document.createElement('li'), n = document.createElement('span'), i = document.createElement('i'); i.style.background = hex(mit.get(p.id)?.farbe ?? 0x9aa2a7); n.append(i, `${p.name}, ${p.kleid ? BIKES.find(b => b.id === p.kleid.bike).name : 'verbindet'}${p.stand ? '' : ' (nicht auf der Straße)'}`); li.append(n);
-    if (F && p.stand) { const b = document.createElement('button'); b.className = 'sec'; b.textContent = 'Hinfahren'; b.onclick = () => { const s = p.stand; if (!F || !s) return; F = { ...start(), auf: s.auf, s: s.auf.zu ? s.auf.u(s.s - 7) : Math.max(0, s.s - 7), n: s.n > 0 ? s.n : 1.5, lenk: 0, top: F.top, hand: F.hand }; blick.yaw = F.auf.winkel(F.s); $('netz').close(); }; li.append(b); }
+    if (F && p.stand) { const b = document.createElement('button'); b.className = 'sec'; b.textContent = 'Hinfahren'; b.onclick = () => { const s = p.stand; if (!F || !s) return; neuAuf({ x: s.x - Math.cos(s.w) * 5, z: s.z - Math.sin(s.w) * 5, w: s.w }); blick.yaw = F.w; $('netz').close(); }; li.append(b); }
     l.append(li);
   }
   $('nende').hidden = $('nraum').hidden = !netz.an; $('nwahl').hidden = netz.an || !kann; $('ncode').textContent = netz.code || ''; $('freunde').textContent = netz.leute.size ? `Freunde ${netz.leute.size}` : 'Freunde';

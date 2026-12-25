@@ -1,6 +1,6 @@
 // Straßennetz: Hauptring, Landstraßen, Dorfwege und Kreuzungen. Ohne Darstellung, damit es sich ohne Browser prüfen lässt.
 import * as THREE from '../vendor/three.module.js';
-import { RAND } from './fahrt.js';
+import { RAND, BREITE, ASPHALT } from './fahrt.js';
 
 const BORD = 2.95, R = 13; // Bordstein im Dorf; Abbieger beginnen und enden 13 m vor und hinter der Kreuzung
 const P = (x, z) => new THREE.Vector3(x, 0, z), dreh = d => Math.atan2(Math.sin(d), Math.cos(d));
@@ -20,8 +20,8 @@ export class Weg {
   winkel(s) { const u = this.u(s), i = Math.min(this.a.length - 1, Math.floor(u)), j = this.zu ? (i + 1) % this.n : Math.min(this.n, i + 1); return this.a[i] + dreh(this.a[j] - this.a[i]) * (u - i); }
   kr(s) { return this.k[Math.min(this.k.length - 1, Math.floor(this.u(s)))]; }
   // Seitliche Grenze: im Dorf der Bordstein, davor läuft der Grünstreifen auf 30 m aus; Dorfwege sind enger
-  rand(s) { if (this.nach) return RAND; if (this.art === 'eng') return 4.4; if (this.vor) return this.vor.rand(this.n - this.u(s)); s = this.u(s); const d = Math.min(30, ...this.orte.map(([a, b]) => Math.max(0, a - s, s - b))); return BORD + (RAND - BORD) * d / 30; }
-  holpert(s) { if (this.vor) return this.vor.holpert(this.n - this.u(s)); if (this.feld) return true; s = this.u(s); return !!this.pflaster && s > this.pflaster[0] && s < this.pflaster[1]; }
+  rand(s) { if (this.art === 'eng') return 4.4; if (this.vor) return this.vor.rand(this.n - this.u(s)); s = this.u(s); const d = Math.min(30, ...this.orte.map(([a, b]) => Math.max(0, a - s, s - b))); return BORD + (RAND - BORD) * d / 30; }
+  holpert(s) { return !!this.pflaster && s > this.pflaster[0] && s < this.pflaster[1]; }
   // Einmündung in der Nähe? Dort fehlen Bordstein, Zäune, Bäume und Pfosten
   offen(s, q = 0, d = 15) { s = this.u(s); return this.luecken.some(([j, seite]) => Math.abs(s - j) < d && (!q || Math.sign(q) === seite)); }
   naechste(x, z) { let m = 1e9, i = 0; this.p.forEach((p, j) => { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < m) { m = d; i = j; } }); return i; }
@@ -84,18 +84,26 @@ for (const { w, s, arme } of knoten) {
     const g = arme.find(b => b !== a); if (g) k.gerade = abbieger(v, v.n - R, raus(g), R); v.kreuz.push(k);
   }
 }
-export const KNOTEN = knoten, RADIUS = R;
+export const KNOTEN = knoten;
 
-// Nächste Kreuzung auf dem Weg und ihr Abstand bis zum Abbiegepunkt
-export function kreuzung(w, s) { let best = null, d = 1e9; for (const k of w.kreuz) { let x = k.s - R - s; if (w.zu && x < 0) x += w.n; if (x >= 0 && x < d) { d = x; best = k; } } return best && { k: best, d }; }
-// Nach jedem Schritt: am Abbiegepunkt den gewählten Weg nehmen (f.wahl oder die gehaltene Lenkung), am Bogenende auf die neue Straße
-export function weiter(f, vorher, lenk) {
-  const w = f.auf;
-  if (w.nach) { if (f.s >= w.n) { f.auf = w.nach; f.s += w.ab - w.n; } return; }
-  const n = kreuzung(w, vorher);
-  if (n && f.s - vorher >= n.d) {
-    const k = n.k, wunsch = f.wahl || (lenk > .6 ? 'rechts' : lenk < -.6 ? 'links' : 'gerade'), z = k[wunsch] || (k.ende ? k.rechts : null); f.wahl = null;
-    if (z) { f.s = f.s - vorher - n.d; f.auf = z; return; }
-  }
-  if (w.zu && f.s >= w.n) f.s -= w.n;
+// ---------- Untergrund ----------
+export const TEICH = (p => [p.x, p.z, 10, 7.5, .3])(STRASSEN.ring.ort(768, 19));
+export const uferlinie = w => 1 + Math.sin(w * 3 + 1) * .06 + Math.sin(w * 5) * .035; // Form aller Seen, w gegen den Uhrzeigersinn
+const FACH = 8, netz = new Map(), fach = (x, z) => Math.floor(x / FACH) * 4096 + Math.floor(z / FACH);
+for (const w of WEGE) if (!w.vor) w.p.forEach((p, i) => { const k = fach(p.x, p.z); netz.has(k) ? netz.get(k).push([w, i]) : netz.set(k, [[w, i]]); });
+// Nächste Straßenmitte im Umkreis von 8 m: { w, s, q (rechts positiv), d }
+export function naheStrasse(x, z) {
+  let m = 64, best = null; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const e of netz.get(fach(x + i * FACH, z + j * FACH)) || []) { const p = e[0].p[e[1]], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < m) { m = d; best = e; } }
+  if (!best) return null; const [w, s] = best, p = w.p[s], a = w.a[s], q = (z - p.z) * Math.cos(a) - (x - p.x) * Math.sin(a); return { w, s, q, d: Math.abs(q) };
 }
+const PFLASTER = { ...ASPHALT, haft: .66, rau: .003 }, FELDWEG = { art: 'feldweg', haft: .6, roll: 14, rau: .004, y: 0 }, GEHWEG = { ...ASPHALT, art: 'gehweg', rau: .001, y: .1 }, WIESE = { art: 'wiese', haft: .5, roll: 45, rau: .008, y: -.04 }, WASSER = { art: 'wasser', haft: .3, roll: 1300, rau: 0, y: -.42 };
+export const ACKER = { art: 'acker', haft: .42, roll: 85, rau: .014, y: -.02 };
+export function belag(x, z) {
+  for (const [sx, sz, a, b] of [...SEEN, TEICH]) { const u = (x - sx) / a, v = (sz - z) / b; if (Math.hypot(u, v) < uferlinie(Math.atan2(v, u))) return WASSER; }
+  const n = naheStrasse(x, z); if (!n || n.d > 4.75) return WIESE; const { w, s, q, d } = n;
+  if (d <= BREITE + .05) return w.feld ? FELDWEG : w.holpert(s) ? PFLASTER : ASPHALT;
+  return w.orte.some(([a, b]) => s >= a && s <= b) && !w.offen(s, q, 11) ? GEHWEG : WIESE;
+}
+export const stelle = (w, s, q = 1.5) => { const p = w.ort(s, q); return { x: p.x, z: p.z, w: w.winkel(s) }; };
+// Auf die nächste Straße, wenn man im Wasser gelandet ist
+export function zurStrasse(x, z) { let m = 1e9, b; for (const w of Object.values(STRASSEN)) { const i = w.naechste(x, z), d = (w.p[i].x - x) ** 2 + (w.p[i].z - z) ** 2; if (d < m) { m = d; b = [w, i]; } } return stelle(...b); }

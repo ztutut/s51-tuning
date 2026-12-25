@@ -38,9 +38,8 @@
 <section id="ride" aria-label="Fahren">
   <div class="tacho"><b id="kmh">0</b><span>km/h</span><small id="gang"></small><small id="rek"></small><button id="schaltart"></button></div>
   <div id="ecke"><canvas id="karte" width="240" height="190" role="img" aria-label="Karte"></canvas><button id="freunde">Freunde</button><button id="wenden" hidden>Wenden</button></div>
-  <div id="abbiegen" hidden></div>
   <div id="wheel"><b id="wm">0 m</b><div class="winkel"><i id="zone"></i><i id="zeiger"></i></div><small>Im grünen Bereich halten</small></div>
-  <div class="hand links"><div class="schalt"><button data-gang="-1" aria-label="Gang runter">Gang −</button><b id="gz">1</b><button data-gang="1" aria-label="Gang hoch">Gang +</button></div><button data-ein="zieh" class="zieh">Hochziehen</button><div><button data-ein="links" aria-label="Nach links lenken"><svg viewBox="0 0 24 24"><path d="M15 5l-8 7 8 7"/></svg></button><button data-ein="rechts" aria-label="Nach rechts lenken"><svg viewBox="0 0 24 24"><path d="M9 5l8 7-8 7"/></svg></button></div></div>
+  <div class="hand links"><div class="schalt"><button data-gang="-1" aria-label="Gang runter">Gang −</button><b id="gz">1</b><button data-gang="1" aria-label="Gang hoch">Gang +</button></div><button data-ein="zieh" class="zieh">Hochziehen</button><div id="lenk" role="slider" aria-label="Lenken" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg viewBox="0 0 24 24"><path d="M15 5l-8 7 8 7"/></svg><i></i><svg viewBox="0 0 24 24"><path d="M9 5l8 7-8 7"/></svg></div></div>
   <div class="hand rechts"><button data-ein="bremse">Bremse</button><button data-ein="gas" class="gas">Gas</button></div>
 </section>
 

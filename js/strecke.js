@@ -4,7 +4,7 @@ import { V, group, rod, canvasTex, inst, bake } from './geo.js';
 import { std, blatt, rnd } from './welt.js';
 import { Doerfer } from './dorf.js';
 import { BREITE } from './fahrt.js';
-import { WEGE, STRASSEN, KNOTEN, FELDER, SEEN } from './wege.js';
+import { WEGE, STRASSEN, KNOTEN, FELDER, SEEN, ACKER, belag, uferlinie } from './wege.js';
 
 const DUNST = 0xcddae2, ZELLE = 16;
 
@@ -14,7 +14,8 @@ export class Strecke {
     this.cam = new THREE.PerspectiveCamera(60, 1, .08, 1600);
     this.auf = STRASSEN.ring; // Straße, an der gerade gebaut wird: ort, winkel, band und die Dörfer beziehen sich darauf
     this.raster = new Map(); for (const w of WEGE) if (!w.vor) for (let i = 0; i < w.p.length; i += 2) this.fach(this.raster, w.p[i].x, w.p[i].z).push(w.p[i]);
-    this.sperr = []; this.rotoren = []; this.fern = []; this.voll = new Set(); // Sperrkreise [x, z, r] für Bäume, Windräder, je nach Entfernung ausgeblendete Teile, bestellte Felder
+    this.fest = new Map(); // feste Körper je Fach, siehe stoss in fahrt.js
+    this.sperr = []; this.rotoren = []; this.fern = []; this.voll = new Map(); // Sperrkreise [x, z, r] für Bäume, Windräder, je nach Entfernung ausgeblendete Teile, bestellte Felder
     this.himmel(renderer); this.boden(); new Doerfer(this); for (const l of SEEN) this.see(...l); this.natur(); this.ferne(); this.schilder();
   }
   fach(m, x, z) { const k = Math.floor(x / ZELLE) * 4096 + Math.floor(z / ZELLE); let l = m.get(k); if (!l) m.set(k, l = []); return l; }
@@ -102,18 +103,37 @@ export class Strecke {
     // Felder: Bestand mit Oberseite und Kante zur Straße
     const feld = (a, b, hoch) => [canvasTex(256, 256, (c, w, h) => { c.fillStyle = a; c.fillRect(0, 0, w, h); streu(c, w, h, 9000, (x, y) => { c.fillStyle = b[rnd() * b.length | 0]; c.fillRect(x, y, 2 + rnd() * 3, 2 + rnd() * 3); }); }, { repeat: [1, 1] }),
       canvasTex(256, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(.35, hoch); g.addColorStop(1, '#2d3a18'); c.fillStyle = g; c.fillRect(0, 0, w, h); streu(c, w, h, 1700, (x, y) => { c.fillStyle = b[rnd() * b.length | 0] + '77'; c.fillRect(x, y, 2, 4 + rnd() * 16); }); }, { repeat: [1, 1] })];
-    const F = { raps: feld('#d9bd1c', ['#f0d934', '#b99c12', '#8f9a2a', '#e6cc22'], '#6f8428'), korn: feld('#bfa45a', ['#d6bd74', '#a78c45', '#c9b066', '#8f7a3a'], '#a08a48'), mais: feld('#4f7a2a', ['#6b9636', '#3d6420', '#85a645', '#5a8a30'], '#47702a') }, hoch = { raps: 1.05, korn: .8, mais: 2.1 };
+    const F = { raps: feld('#d9bd1c', ['#f0d934', '#b99c12', '#8f9a2a', '#e6cc22'], '#6f8428'), korn: feld('#bfa45a', ['#d6bd74', '#a78c45', '#c9b066', '#8f7a3a'], '#a08a48'), mais: feld('#4f7a2a', ['#6b9636', '#3d6420', '#85a645', '#5a8a30'], '#47702a') }, hoch = { raps: .42, korn: .14, mais: .34 }; // niedrig, damit man durchfahren kann: Stoppelfeld und junger Mais
     for (const f in F) F[f] = F[f].map(m => std(0xffffff, m));
     for (const [id, q0, q1, von, bis, f] of FELDER) {
       this.auf = STRASSEN[id]; const [m, k] = F[f], h = hoch[f];
-      this.band(q0, q1, m, { von, bis, h, u: Math.abs(q1 - q0) / 5, v: 5, schritt: 5 });
+      this.band(q0, q1, m, { von, bis, h, u: Math.abs(q1 - q0) / 2.5, v: 2.5, schritt: 5 });
       for (const q of [q0, q1]) this.wand(q, von, bis, h, k);
       for (const s of [von, bis]) this.stueck([this.ort(s, q0), this.ort(s, q1)], h, k);
-      for (let s = von; s <= bis; s += 4) for (let q = Math.abs(q0); q <= Math.abs(q1); q += 4) { const p = this.ort(s, q * Math.sign(q0)); this.voll.add(Math.round(p.x / 8) * 4096 + Math.round(p.z / 8)); }
+      for (let s = von; s <= bis; s += 4) for (let q = Math.abs(q0); q <= Math.abs(q1); q += 4) { const p = this.ort(s, q * Math.sign(q0)); this.voll.set(Math.round(p.x / 8) * 4096 + Math.round(p.z / 8), f); }
     }
     this.auf = STRASSEN.ring;
   }
+  // Festen Körper eintragen; er steht in jedem Fach, das er mit 3 m Rand berührt
+  sperre(k) { const r = k.r + 3; for (let i = Math.floor((k.x - r) / ZELLE); i <= Math.floor((k.x + r) / ZELLE); i++) for (let j = Math.floor((k.z - r) / ZELLE); j <= Math.floor((k.z + r) / ZELLE); j++) this.fach(this.fest, i * ZELLE, j * ZELLE).push(k); }
+  // Alles an einem Bauwerk, was zwischen 25 cm und 1,6 m hoch ist, wird fest: Wände, Zäune, Säulen, Pfosten. Dächer und Vordächer nicht
+  feste(o) {
+    o.updateMatrixWorld(true); const inv = o.matrixWorld.clone().invert(), m = new THREE.Matrix4(), da = [], a = -o.rotation.y, C = Math.cos(a), S = Math.sin(a);
+    o.traverse(t => { if (!t.isMesh) return; t.geometry.boundingBox || t.geometry.computeBoundingBox(); const b = t.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(inv, t.matrixWorld)); if (b.max.y + o.position.y > .25 && b.min.y + o.position.y < 1.6) da.push(b); });
+    da.sort((p, q) => (q.max.x - q.min.x) * (q.max.z - q.min.z) - (p.max.x - p.min.x) * (p.max.z - p.min.z)); const e = .12;
+    da.forEach((b, i) => { if (da.slice(0, i).some(g => b.min.x > g.min.x - e && b.max.x < g.max.x + e && b.min.z > g.min.z - e && b.max.z < g.max.z + e)) return; const x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2, l = Math.max(.04, (b.max.x - b.min.x) / 2), t = Math.max(.04, (b.max.z - b.min.z) / 2); this.sperre({ x: o.position.x + x * C - z * S, z: o.position.z + x * S + z * C, r: Math.hypot(l, t), a, l, b: t, h: b.max.y + o.position.y }); });
+  }
+  staemme(l, r) { for (const { elements: e } of l) this.sperre({ x: e[12], z: e[14], r: r * Math.hypot(e[0], e[2]), h: 0 }); }
+  nah(x, z) { return this.fest.get(Math.floor(x / ZELLE) * 4096 + Math.floor(z / ZELLE)) || []; }
+  belag(x, z) { const b = belag(x, z); return b.art === 'wiese' && this.imFeld({ x, z }) ? ACKER : b; }
   imFeld(p) { return this.voll.has(Math.round(p.x / 8) * 4096 + Math.round(p.z / 8)); }
+  // Pflanzen im Feld stehen nur im Umkreis von 22 m und wandern mit: je Rasterpunkt immer dieselbe Pflanze
+  halme(x, z) {
+    const E = 1.1, N = 20, i0 = Math.round(x / E), j0 = Math.round(z / E), k = i0 * 4096 + j0; if (k === this.halmK) return; this.halmK = k; const m = this.pflanzen, o = this.halmO ??= new THREE.Object3D(), c = this.halmC ??= new THREE.Color(); let n = 0;
+    for (let i = i0 - N; i <= i0 + N; i++) for (let j = j0 - N; j <= j0 + N; j++) { const q = Math.abs(Math.sin(i * 12.99 + j * 78.23) * 43758.5) % 1, r = q * 97 % 1; o.position.set((i + q - .5) * E, -.02, (j + r - .5) * E); const f = (i - i0) ** 2 + (j - j0) ** 2 < N * N && this.voll.get(Math.round(o.position.x / 8) * 4096 + Math.round(o.position.z / 8)); if (!f || belag(o.position.x, o.position.z).art !== 'wiese') continue;
+      o.rotation.y = q * 6.3; o.scale.set(1.5, { raps: 1.75, korn: .7, mais: 1.5 }[f] * (.8 + r * .4), 1.5); o.updateMatrix(); m.setMatrixAt(n, o.matrix); m.setColorAt(n++, c.set({ raps: 0xffe23a, korn: 0xffdf9a, mais: 0xb6e070 }[f])); }
+    m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
+  }
   wand(q, von, bis, h, mat, schritt = 5) { const l = []; for (let s = von; s <= bis; s += schritt) l.push(this.ort(s, q)); this.stueck(l, h, mat); }
   stueck(l, h, mat) { // senkrechte Fläche entlang einer Punktreihe
     const pos = [], uv = [], idx = []; let d = 0; l.forEach((p, i) => { if (i) d += p.distanceTo(l[i - 1]); pos.push(p.x, -.05, p.z, p.x, h, p.z); uv.push(d / 2.5, 0, d / 2.5, 1); if (i) { const a = i * 2 - 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } });
@@ -138,21 +158,22 @@ export class Strecke {
     });
     for (let w = 0; w < 46; w++) { const x = -680 + rnd() * 1660, z = -480 + rnd() * 1340; for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 62, p = V(x + Math.cos(a) * r, 0, z + Math.sin(a) * r); if (this.abstand(p.x, p.z) > 24 && frei(p, 12) && !this.imFeld(p)) baum.push(setz(p, a, 1.1 + rnd() * .7)); } } // Waldstücke
     const laubM = blatt(std(0xe4e8d8, laub, { alphaTest: .45 })); laubM.map.anisotropy = 2;
-    for (const [g, m] of [[stamm, std(0xffffff, rinde)], [krone, laubM]]) this.streue(g, m, baum, 560);
+    this.staemme(baum, .2); for (const [g, m] of [[stamm, std(0xffffff, rinde)], [krone, laubM]]) this.streue(g, m, baum, 560);
     // Grasbüschel am Straßenrand
-    const halm = canvasTex(128, 128, (c, w, h) => { for (let i = 0; i < 70; i++) { const x = rnd() * w, b = (rnd() - .5) * 34; c.strokeStyle = ['#66803a', '#7f9947', '#55702d', '#a3a45c'][rnd() * 4 | 0]; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, h); c.quadraticCurveTo(x, h * .5, x + b, h * (.1 + rnd() * .55)); c.stroke(); } });
+    const halme = farben => canvasTex(128, 128, (c, w, h) => { for (let i = 0; i < 70; i++) { const x = rnd() * w, b = (rnd() - .5) * 34; c.strokeStyle = farben[rnd() * 4 | 0]; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x, h); c.quadraticCurveTo(x, h * .5, x + b, h * (.1 + rnd() * .55)); c.stroke(); } }), halm = halme(['#66803a', '#7f9947', '#55702d', '#a3a45c']), hell = halme(['#c9c9b4', '#e6e6d2', '#9fa886', '#f4f4e4']);
     const buschel = new THREE.BufferGeometry(); buschel.setAttribute('position', new THREE.Float32BufferAttribute([-.32, 0, 0, .32, 0, 0, .32, .42, 0, -.32, .42, 0, 0, 0, -.32, 0, 0, .32, 0, .42, .32, 0, .42, -.32], 3)); buschel.setAttribute('normal', new THREE.Float32BufferAttribute(Array(8).fill([0, 1, 0]).flat(), 3)); buschel.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2)); buschel.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     const halmM = f => blatt(std(f, halm, { alphaTest: .4 })); this.kiefern(setz, buschel, halmM(0x9db878));
     const gr = []; this.jeStrasse(w => { for (let i = 0; i < w.n * 3.4; i++) { const s = rnd() * w.n, q = (rnd() < .5 ? -1 : 1) * ((w.art === 'feld' ? 2.9 : 3.75) + rnd() ** 1.6 * 5), p = this.ort(s, q, -.06); if ((!imDorf(s) || Math.abs(q) > 5.6) && !imWald(s) && this.abstand(p.x, p.z) > (w.art === 'feld' ? 2.8 : 3.7) && !w.kahl.some(([a, b, c, d]) => s > a && s < b && q > c && q < d)) gr.push(setz(p, rnd() * 6, .6 + rnd() * .8)); } });
     this.streue(buschel, halmM(0xffffff), gr, 110, false);
+    this.pflanzen = new THREE.InstancedMesh(buschel, blatt(std(0xffffff, hell, { alphaTest: .4 })), 1700); this.pflanzen.setColorAt(0, new THREE.Color()); this.pflanzen.count = 0; this.pflanzen.frustumCulled = false; this.pflanzen.receiveShadow = true; sc.add(this.pflanzen);
     // Leitpfosten alle 50 m, in engen Kurven außen rot-weiße Richtungstafeln
     const pf = canvasTex(32, 256, (c, w, h) => { c.fillStyle = '#eeeeea'; c.fillRect(0, 0, w, h); c.fillStyle = '#16181a'; c.fillRect(0, h * .16, w, h * .24); c.fillStyle = '#f5f7ff'; c.fillRect(w * .3, h * .2, w * .4, h * .15); }), pg = new THREE.BoxGeometry(.05, 1, .12); pg.translate(0, .5, 0);
     const po = [], ta = []; this.jeStrasse(w => { if (w.art === 'land') for (let s = w.zu ? 0 : 25; s < w.n - 10; s += 50) for (const q of [-1, 1]) if (!imDorf(s) && !w.offen(s, q)) po.push(setz(this.ort(s, q * 3.75), -this.winkel(s), 1)); });
-    this.streue(pg, std(0xffffff, pf, { roughness: .6 }), po, 220);
+    this.staemme(po, .06); this.streue(pg, std(0xffffff, pf, { roughness: .6 }), po, 220);
     const pfeil = canvasTex(256, 256, (c, w) => { c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, w); c.fillStyle = '#c4161c'; for (const x of [-.02, .5]) { c.beginPath(); for (const [a, b] of [[x, 0], [x + .24, 0], [x + .48, .5], [x + .24, 1], [x, 1], [x + .24, .5]]) c.lineTo(a * w, b * w); c.fill(); } });
     this.jeStrasse(w => { if (w.art === 'land') for (let s = 0; s < w.n; s += 14) if (Math.abs(w.kr(s)) > 1 / 62 && !w.offen(s, 0, 17) && (w.zu || Math.min(s, w.n - s) > 20)) { const r = Math.sign(w.kr(s)), a = this.winkel(s); o.position.copy(this.ort(s, -r * 5.1, .85)); o.rotation.set(0, -a - Math.PI / 2 + r * .5, 0); o.scale.set(-r * -1, 1, 1); o.updateMatrix(); ta.push([o.matrix.clone(), r]); } });
     const tg = new THREE.PlaneGeometry(.75, .75), tr = tg.clone(); tr.attributes.uv.array.forEach((x, i, a) => { if (i % 2 === 0) a[i] = 1 - x; }); const tm = std(0xffffff, pfeil, { roughness: .5, side: THREE.DoubleSide });
-    for (const r of [-1, 1]) { const l = ta.filter(t => t[1] === r).map(t => { t[0].decompose(o.position, o.quaternion, o.scale); o.scale.set(1, 1, 1); return o.matrix.compose(o.position, o.quaternion, o.scale).clone(); }); if (l.length) { this.streue(r > 0 ? tg : tr, tm, l, 260); const st = new THREE.CylinderGeometry(.025, .025, 1.25, 8); st.translate(0, -.25, -.03); this.streue(st, std(0x9a9fa2, null, { metalness: .6, roughness: .5 }), l, 200); } }
+    for (const r of [-1, 1]) { const l = ta.filter(t => t[1] === r).map(t => { t[0].decompose(o.position, o.quaternion, o.scale); o.scale.set(1, 1, 1); return o.matrix.compose(o.position, o.quaternion, o.scale).clone(); }); if (l.length) { this.staemme(l, .1); this.streue(r > 0 ? tg : tr, tm, l, 260); const st = new THREE.CylinderGeometry(.025, .025, 1.25, 8); st.translate(0, -.25, -.03); this.streue(st, std(0x9a9fa2, null, { metalness: .6, roughness: .5 }), l, 200); } }
   }
 
   // Kiefernwald links und rechts der Straße: hohe rötliche Stämme, Schirmkronen
@@ -164,7 +185,7 @@ export class Strecke {
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = cx + Math.cos(a) * v * k - Math.sin(a) * u * k, z = cz + Math.sin(a) * v * k + Math.cos(a) * u * k, Y = y + v * h - Math.abs(u) * .12; pos.push(x, Y, z); N.set(x, (Y - 8.4) * 1.2 + 1.2, z).normalize(); nor.push(N.x, N.y, N.z); uv.push((u + 1) / 2, (v + 1) / 2); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     const krone = new THREE.BufferGeometry(); krone.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); krone.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); krone.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); krone.setIndex(idx);
     const l = [], gras = []; this.jeStrasse(w => { for (const [a, b] of w.wald) for (let s = a; s < b; s += 3.4) for (const q of [-1, 1]) for (let i = 0; i < 3; i++) { const p = this.ort(s + rnd() * 3, q * (6.2 + (i + rnd()) ** 1.5 * 7)); if (this.abstand(p.x, p.z) > 5.6) l.push(setz(p, rnd() * 6.3, .85 + rnd() * .4, .85 + rnd() * .35)); const g = this.ort(s + rnd() * 3, q * (4.6 + rnd() * 14), -.05); if (this.abstand(g.x, g.z) > 3.8) gras.push(setz(g, rnd() * 6, .7 + rnd() * .7, .5 + rnd() * .5)); } });
-    for (const [g, m] of [[stamm, std(0xffffff, borke)], [krone, blatt(std(0xfff0c4, nadel, { alphaTest: .4 }))]]) this.streue(g, m, l, 560);
+    this.staemme(l, .21); for (const [g, m] of [[stamm, std(0xffffff, borke)], [krone, blatt(std(0xfff0c4, nadel, { alphaTest: .4 }))]]) this.streue(g, m, l, 560);
     // Waldboden und Waldgras
     const boden = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#5c4b34'; c.fillRect(0, 0, w, h); for (let i = 0; i < 6000; i++) { c.fillStyle = ['#6e5a3c', '#45382a', '#7d6a48', '#4b5a30'][rnd() * 4 | 0]; c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 6, 1.5); } }, { repeat: [1, 1] });
     const bodenM = std(0xffffff, boden, { polygonOffset: true, polygonOffsetFactor: -.5, polygonOffsetUnits: -.5 }); this.jeStrasse(w => { for (const [a, b] of w.wald) for (const q of [-1, 1]) this.band(q * (w.art === 'feld' ? 2.9 : 3.7), q * 34, bodenM, { von: a - 4, bis: b + 4, h: -.03, u: 10, v: 3, schritt: 4 }); });
@@ -173,7 +194,7 @@ export class Strecke {
   // Teich oder See: Ufer und spiegelndes Wasser, dazu Schilf
   see(x, z, a, b, dichte) {
     this.wasser ??= std(0x35525a, null, { roughness: .07, metalness: .35, envMapIntensity: .6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.ufer ??= std(0x8b8159, null, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    for (const [k, m, y] of [[1.07, this.ufer, -.04], [1, this.wasser, -.035]]) { const s = new THREE.Shape(); for (let i = 0; i < 48; i++) { const w = i / 48 * 6.2832, r = k * (1 + Math.sin(w * 3 + 1) * .06 + Math.sin(w * 5) * .035); s[i ? 'lineTo' : 'moveTo'](Math.cos(w) * a * r, Math.sin(w) * b * r); } const o = new THREE.Mesh(new THREE.ShapeGeometry(s), m); o.rotation.x = -Math.PI / 2; o.position.set(x, y, z); o.receiveShadow = true; this.scene.add(o); }
+    for (const [k, m, y] of [[1.07, this.ufer, -.04], [1, this.wasser, -.035]]) { const s = new THREE.Shape(); for (let i = 0; i < 48; i++) { const w = i / 48 * 6.2832, r = k * uferlinie(w); s[i ? 'lineTo' : 'moveTo'](Math.cos(w) * a * r, Math.sin(w) * b * r); } const o = new THREE.Mesh(new THREE.ShapeGeometry(s), m); o.rotation.x = -Math.PI / 2; o.position.set(x, y, z); o.receiveShadow = true; this.scene.add(o); }
     for (let i = -1; i <= 1; i++) this.sperr.push([x + i * a * .6, z, b * 1.1]);
     const h = canvasTex(128, 128, (c, w, t) => { for (let i = 0; i < 34; i++) { const X = 8 + rnd() * (w - 16), B = (rnd() - .5) * 18, k = t * (.05 + rnd() * .4); c.strokeStyle = ['#6d7f3c', '#8c9150', '#55682e'][rnd() * 3 | 0]; c.lineWidth = 2.4; c.beginPath(); c.moveTo(X, t); c.quadraticCurveTo(X, t * .5, X + B, k); c.stroke(); if (rnd() < .3) { c.strokeStyle = '#5a3a22'; c.lineWidth = 5; c.beginPath(); c.moveTo(X + B * .8, k + 16); c.lineTo(X + B, k); c.stroke(); } } });
     const o = new THREE.Object3D(), l = [], g = new THREE.PlaneGeometry(1.3, 1.7); g.translate(0, .8, 0); for (let i = 0; i < (a + b) * 6 * dichte; i++) { const w = i % 9 < 6 ? rnd() * 2.6 + 2.6 : rnd() * 6.28, r = .96 + rnd() * .1; o.position.set(x + Math.cos(w) * a * r, -.05, z - Math.sin(w) * b * r); o.rotation.y = rnd() * 6; o.scale.setScalar(.6 + rnd() * .5); o.updateMatrix(); l.push(o.matrix.clone()); }
@@ -182,13 +203,13 @@ export class Strecke {
   // Windräder am Horizont, Strommasten und Strohballen auf der Wiese
   ferne() {
     const weiss = std(0xe9ecee, null, { roughness: .6 }), holz = std(0x5d4c3a), sc = this.scene;
-    for (const [x, z] of [[690, -160], [800, -40], [700, 190], [890, 280], [-330, 520], [-470, 40]]) { const t = group(rod([0, -1, 0], [0, 62, 0], 1.7, weiss, .9, 14), rod([-2.4, 62.6, 0], [2.6, 62.6, 0], 1.3, weiss, 1.1, 12)), r = group(rod([0, 0, 0], [1, 0, 0], .9, weiss, .5, 12)); for (let i = 0; i < 3; i++) { const b = rod([0, 0, 0], [0, 26, 0], 1, weiss, .18, 8); b.scale.x = .3; const f = group(b); f.rotation.x = i * 2.0944; r.add(f); } r.position.set(-3, 62.6, 0); t.add(r); t.position.set(x, 0, z); t.rotation.y = -.5; t.traverse(o => { o.castShadow = false; }); this.rotoren.push(r); sc.add(t); }
+    for (const [x, z] of [[690, -160], [800, -40], [700, 190], [890, 280], [-330, 520], [-470, 40]]) { const t = group(rod([0, -1, 0], [0, 62, 0], 1.7, weiss, .9, 14), rod([-2.4, 62.6, 0], [2.6, 62.6, 0], 1.3, weiss, 1.1, 12)), r = group(rod([0, 0, 0], [1, 0, 0], .9, weiss, .5, 12)); for (let i = 0; i < 3; i++) { const b = rod([0, 0, 0], [0, 26, 0], 1, weiss, .18, 8); b.scale.x = .3; const f = group(b); f.rotation.x = i * 2.0944; r.add(f); } r.position.set(-3, 62.6, 0); t.add(r); t.position.set(x, 0, z); t.rotation.y = -.5; t.traverse(o => { o.castShadow = false; }); this.rotoren.push(r); sc.add(t); this.feste(t); }
     const masten = group(), orte = []; for (let s = 1815; s <= 2085; s += 45) { const p = this.ort(s, 13); if (this.abstand(p.x, p.z) < 6) continue; const a = this.winkel(s), m = group(rod([0, -.2, 0], [0, 7.6, 0], .14, holz, .1, 9), rod([0, 7.1, -.95], [0, 7.1, .95], .055, holz, .055, 6)); for (const z of [-.8, 0, .8]) m.add(rod([0, 7.15, z], [0, 7.36, z], .05, weiss, .035, 8)); m.position.copy(p); m.rotation.y = -a; masten.add(m); orte.push([.8, 0, -.8].map(q => this.ort(s, 13 + q, 7.36))); }
     const draht = std(0x2a2c2e); for (let i = 1; i < orte.length; i++) for (let k = 0; k < 3; k++) { const a = orte[i - 1][k], b = orte[i][k], pts = [0, .25, .5, .75, 1].map(t => a.clone().lerp(b, t).setY(7.36 - 2.4 * t * (1 - t))); for (let j = 1; j < 5; j++) masten.add(rod(pts[j - 1].toArray(), pts[j].toArray(), .014, draht, .014, 4)); }
-    bake(masten); sc.add(masten);
+    this.feste(masten); bake(masten); sc.add(masten);
     const stroh = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#c4a253'; c.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { c.fillStyle = ['#d9ba6a', '#a78640', '#e3ca82', '#8f7134'][rnd() * 4 | 0]; c.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 12, 1.4); } }), o = new THREE.Object3D(), l = [], g = new THREE.CylinderGeometry(.75, .75, 1.25, 26); g.rotateZ(Math.PI / 2);
     for (let i = 0; i < 46; i++) { const s = 1830 + rnd() * 255, q = (i % 2 ? 1 : -1) * (17 + rnd() * 42); o.position.copy(this.ort(s, q, .7)); o.rotation.y = rnd() * 3; o.updateMatrix(); if (this.abstand(o.position.x, o.position.z) > 9 && !this.imFeld(o.position)) l.push(o.matrix.clone()); }
-    sc.add(inst(g, std(0xffffff, stroh), l));
+    this.staemme(l, .72); sc.add(inst(g, std(0xffffff, stroh), l));
   }
   // Vorwegweiser vor jeder Kreuzung, an der Seitenstraße dazu „Vorfahrt gewähren“
   schilder() {
@@ -197,10 +218,10 @@ export class Strecke {
       const zeilen = ['gerade', 'links', 'rechts'].filter(r => name(k, r)), s = k.s - (k.ende ? 21 : 24), H = zeilen.length * .46 + .1, orts = (w.vor || w).orte.length && Math.abs(w.rand(s) - 2.95) < .1;
       const t = canvasTex(320, Math.round(320 * H / 1.7), (c, b, h) => { c.fillStyle = '#f2c200'; c.fillRect(0, 0, b, h); c.strokeStyle = '#111'; c.lineWidth = 5; c.strokeRect(5, 5, b - 10, h - 10); zeilen.forEach((r, i) => { const y = (i + .5) * h / zeilen.length, [x, z] = pfeil[r]; c.save(); c.translate(38, y); c.rotate(Math.atan2(z, x)); c.beginPath(); c.moveTo(-18, 0); c.lineTo(14, 0); c.moveTo(3, -12); c.lineTo(16, 0); c.lineTo(3, 12); c.lineWidth = 7; c.stroke(); c.restore(); c.fillStyle = '#111'; c.textBaseline = 'middle'; let p = 46; do c.font = `600 ${p}px "Barlow Condensed",sans-serif`; while (c.measureText(name(k, r)).width > b - 86 && p--); c.fillText(name(k, r), 70, y + 2); }); });
       const m = std(0xffffff, t, { roughness: .5 }), hinten = zink, g = group(); for (const [z, mat, dreh] of [[.02, m, 0], [-.02, hinten, Math.PI]]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(1.7, H), mat); o.position.set(0, 2.1, z); o.rotation.y = dreh; g.add(o); }
-      for (const x of [-.6, .6]) g.add(rod([x, 0, -.05], [x, 2.1 + H / 2, -.05], .03, zink, .03, 8)); const p = w.ort(s, orts ? 4.3 : 4.9), a = w.winkel(s); g.position.copy(p); g.rotation.y = -a - Math.PI / 2; this.scene.add(g); this.fern.push([g, p.x, p.z, 170]);
+      for (const x of [-.6, .6]) g.add(rod([x, 0, -.05], [x, 2.1 + H / 2, -.05], .03, zink, .03, 8)); const p = w.ort(s, orts ? 4.3 : 4.9), a = w.winkel(s); g.position.copy(p); g.rotation.y = -a - Math.PI / 2; this.scene.add(g); this.feste(g); this.fern.push([g, p.x, p.z, 170]);
       if (k.ende) { const o = new THREE.Object3D(); o.position.copy(w.ort(w.n - 8.5, 5.4)); o.rotation.y = -w.winkel(w.n - 8.5) - Math.PI / 2; o.updateMatrix(); dreieck.push(o.matrix.clone()); }
     }
     const v = canvasTex(128, 128, (c, w) => { for (const [f, r] of [['#c4161c', 62], ['#f4f4f0', 38]]) { c.fillStyle = f; c.beginPath(); for (let i = 0; i < 3; i++) { const a = Math.PI / 2 + i * 2.0944; c.lineTo(64 + Math.cos(a) * r, 50 + Math.sin(a) * r); } c.fill(); } }), tg = new THREE.PlaneGeometry(.95, .95), pg = new THREE.CylinderGeometry(.03, .03, 2.3, 8); tg.translate(0, 2.05, .04); pg.translate(0, 1.15, 0);
-    this.streue(tg, std(0xffffff, v, { alphaTest: .5, side: THREE.DoubleSide }), dreieck, 170); this.streue(pg, zink, dreieck, 170);
+    this.staemme(dreieck, .05); this.streue(tg, std(0xffffff, v, { alphaTest: .5, side: THREE.DoubleSide }), dreieck, 170); this.streue(pg, zink, dreieck, 170);
   }
 }

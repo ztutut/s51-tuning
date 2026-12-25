@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { group, canvasTex } from './geo.js';
 import { Fahrer } from './fahrer.js';
+import { belag } from './wege.js';
 
 const HELM = [0x1f6fd0, 0xe85a0c, 0x1f9a3a, 0xf0b800, 0x8a3fc4], WEIT = 260;
 export class Mitfahrer {
@@ -19,7 +20,7 @@ export class Mitfahrer {
   // p = letzter bekannter Zustand des Freundes, auge = Kamera
   tick(p, dt, jetzt, auge) {
     const f = p.stand, alt = (jetzt - p.seit) / 1000, L = this.lage; if (!f || !this.bike || alt > 5) { L.visible = false; return; }
-    const s = Math.min(f.auf.zu ? Infinity : f.auf.n, f.s + f.v * Math.min(alt, .6)), o = f.auf.ort(s, f.n), y = -(f.auf.winkel(s) + f.psi), k = !L.visible || L.position.distanceTo(o) > 12 ? 1 : 1 - Math.exp(-dt * 9);
+    const s = f.v * Math.min(alt, .6), x = f.x + Math.cos(f.w) * s, z = f.z + Math.sin(f.w) * s, o = new THREE.Vector3(x, belag(x, z).y, z), y = -f.w, k = !L.visible || L.position.distanceTo(o) > 12 ? 1 : 1 - Math.exp(-dt * 9);
     L.position.lerp(o, k); L.rotation.y += Math.atan2(Math.sin(y - L.rotation.y), Math.cos(y - L.rotation.y)) * k; L.visible = auge.distanceTo(L.position) < WEIT; if (!L.visible) return;
     const um = Math.min(1, Math.max(0, (f.sturz - .3) / .5)); this.neigung.rotation.x += (f.lean + um * 1.32 - this.neigung.rotation.x) * k; this.nick.rotation.z += (f.th * (1 - um * .95) - this.nick.rotation.z) * k;
     const b = this.bike; b.spin(f.v * dt / b.R); b.slots.vr.rotation.z -= f.v * dt / b.R; this.fahrer.haltung(f.rueck, this.nick.rotation.z, f.v);

@@ -1,9 +1,8 @@
 // Zusammen fahren: tauscht Name, Fahrzeug und Fahrzustand mit den Freunden aus. Alle geben denselben Raum-Code ein. Zwei Wege: Raum der Claude-Seite oder direkte Verbindung, bei der PeerJS nur die Verbindungsdaten vermittelt.
 // Alles, was von anderen kommt, wird hier geprüft, bevor das Spiel es benutzt.
 import { PARTS, SLOTS, OPTIK, FRESH, forBike } from './catalog.js';
-import { WEGE } from './wege.js';
 
-const FASSUNG = 1, MAX = 5; // Fassung hochzählen, wenn sich Straßennetz oder Nachrichten ändern; höchstens fünf Mitfahrer
+const FASSUNG = 2, MAX = 5; // Fassung hochzählen, wenn sich Straßennetz oder Nachrichten ändern; höchstens fünf Mitfahrer
 const zahl = (x, a, b, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d);
 export const pruefName = x => (typeof x === 'string' ? x.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) : '') || 'Mitfahrer';
 
@@ -17,11 +16,11 @@ export function pruefKleid(o) {
   for (const [id, v] of Object.entries(o.farbe || {}).slice(0, 60)) if (da(id) && Number.isInteger(v) && v >= 0 && v <= 0xffffff) farbe[id] = v;
   return { bike: o.bike, build, optik, anbau, farbe, text: typeof o.text === 'string' ? o.text.slice(0, 14) : '' };
 }
-// Fahrzustand: [Weg, s, n, psi, Schräglage, Wheelie, Tempo, Körper zurück, Sturz]
-export const packe = f => [f.auf.id, f.s, f.n, f.psi, f.lean, f.th, f.v, f.rueck, f.sturz].map(x => Math.round(x * 1000) / 1000);
+// Fahrzustand: [x, z, Richtung, Schräglage, Wheelie, Tempo, Körper zurück, Sturz]
+export const packe = f => [f.x, f.z, Math.atan2(Math.sin(f.w), Math.cos(f.w)), f.lean, f.th, f.v, f.rueck, f.sturz].map(x => Math.round(x * 1000) / 1000);
 export function pruefStand(a) {
-  if (!Array.isArray(a) || !Number.isInteger(a[0]) || !WEGE[a[0]]) return null; const auf = WEGE[a[0]];
-  return { auf, s: zahl(a[1], 0, auf.n), n: zahl(a[2], -6, 6), psi: zahl(a[3], -.8, .8), lean: zahl(a[4], -1.2, 1.2), th: zahl(a[5], 0, 1.7), v: zahl(a[6], 0, 60), rueck: zahl(a[7], 0, 1), sturz: zahl(a[8], 0, 3) };
+  if (!Array.isArray(a)) return null;
+  return { x: zahl(a[0], -2e3, 2e3), z: zahl(a[1], -2e3, 2e3), w: zahl(a[2], -4, 4), lean: zahl(a[3], -1.2, 1.2), th: zahl(a[4], 0, 1.7), v: zahl(a[5], 0, 60), rueck: zahl(a[6], 0, 1), sturz: zahl(a[7], 0, 3) };
 }
 
 // Raum-Code: fünf Zeichen ohne verwechselbare wie 0/O oder 1/I/L
