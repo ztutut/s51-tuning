@@ -136,13 +136,13 @@ for (const [k, m] of Object.entries(BMOUNT)) if (k !== 'getriebe') { m.at = plat
 
 export function rad(rim, vorn, kranz, spk = 0x1b1c1e) {
   const guss = rim.guss, R = guss ? (vorn ? .296 : .312) : vorn ? RV : RH, r0 = guss ? .221 : vorn ? .273 : .235, w = guss ? (vorn ? .05 : .064) : vorn ? .041 : .054, g = new THREE.Group(), m = std(rim.rim, .5, .42), A = o => own(o, m);
-  const prof = []; for (let i = 0; i <= 22; i++) { const a = Math.PI * (i / 22 - .5), k = Math.max(0, Math.cos(a)), s = Math.sin(a); prof.push([r0 + (R - r0) * k ** (guss ? .52 : .6), Math.sign(s) * Math.abs(s) ** .82 * w * (1 - .28 * (1 - k) ** 6)]); // Wulst schließt am Felgenhorn an
+  const prof = []; for (let i = 0; i <= 22; i++) { const a = Math.PI * (i / 22 - .5), k = Math.max(0, Math.cos(a)), s = Math.sin(a); prof.push([r0 + (R - r0 - (guss ? 0 : .008)) * k ** (guss ? .52 : .6), Math.sign(s) * Math.abs(s) ** .82 * w * (1 - .28 * (1 - k) ** 6)]); // Wulst schließt am Felgenhorn an
   }
   const tm = std(0x1a1b1c, 0, .9, guss ? { bumpScale: 5, bumpMap: profil('sport') } : { roughnessMap: grain }); g.add(own(latheZ(prof, tm, 96), tm));
-  if (!guss) { // Stollen
-    const n = vorn ? 56 : 48, ms = [], o = new THREE.Object3D(), z = w / .041;
-    for (let i = 0; i < n; i++) for (const [q, d, b] of i % 2 ? [[-.011, 0, 0], [.011, 0, 0]] : [[-.0265, .006, .5], [.0265, .006, -.5], ...(i % 4 ? [] : [[0, -.001, 0]])]) { const a = i / n * 6.2832; o.position.set(Math.cos(a) * (R - d - .003), Math.sin(a) * (R - d - .003), q * z); o.rotation.set(0, 0, a); o.rotateY(b); o.updateMatrix(); ms.push(o.matrix.clone()); }
-    g.add(inst(new THREE.BoxGeometry(.017, .02, .0145 * z), M.rubber, ms));
+  if (!guss) { // Stollen: Paar in der Mitte, dazwischen versetzt die Schulterstollen
+    const n = vorn ? 96 : 80, ms = [], o = new THREE.Object3D(), z = w / .041;
+    for (let i = 0; i < n; i++) for (const [q, d, b] of i % 2 ? [[-.0105, 0, .1], [.0105, 0, -.1]] : [[-.027, .0075, .62], [.027, .0075, -.62], ...(i % 4 ? [] : [[0, 0, 0]])]) { const a = i / n * 6.2832; o.position.set(Math.cos(a) * (R - d - .006), Math.sin(a) * (R - d - .006), q * z); o.rotation.set(0, 0, a); o.rotateY(b); o.updateMatrix(); ms.push(o.matrix.clone()); }
+    g.add(inst(new THREE.BoxGeometry(.022, .0205, .0155 * z), M.rubber, ms));
   }
   const b = w * .72; // Felge
   g.add(A(latheZ([[r0, -b], [r0 + .006, -b + .002], [r0 + .004, -b + .006], [r0 - .012, -b + .01], [r0 - .02, -b * .4], [r0 - .022, 0], [r0 - .02, b * .4], [r0 - .012, b - .01], [r0 + .004, b - .006], [r0 + .006, b - .002], [r0, b], [r0 - .016, b - .006], [r0 - .028, b * .35], [r0 - .03, 0], [r0 - .028, -b * .35], [r0 - .016, -b + .006], [r0, -b]], dop(m), 88)));
@@ -313,7 +313,7 @@ export class Beta extends Bike {
     const E = [[1.078, 1.162, 0], [1.076, 1.163, .046], [1.062, 1.182, .066], [1.055, 1.183, .078], [1.08, 1.141, .106], [1.108, 1.113, .1335], [1.12, 1.08, .136], [1.078, 1.168, .0795], [1.125, 1.126, .0875], [1.13, 1.1165, 0], [1.128, 1.1165, .036], [1.1385, 1.1035, 0], [1.136, 1.1035, .042], [1.187, 1.068, 0], [1.184, 1.0675, .053],
       [1.1745, 1.069, .07], [1.167, 1.0505, .0745], [1.163, 1.0515, .07], [1.115, 1.08, .13], [1.182, 1.0605, 0], [1.179, 1.0605, .0555]];
     const teil = (e, f, mat, o) => g.add(...beide(s => { const q = kantig(e, f, s, mat, o); return look && mat === m ? own(q, m) : q; }));
-    teil(E, [[0, 1, 10, 9], [1, 2, 7, 8, 12, 10], [2, 3, 7], [3, 4, 8, 7], [11, 12, 14, 13], [8, 14, 12], [8, 4, 5, 15, 14], [5, 6, 16, 15], [6, 18, 17, 16], [13, 14, 20, 19], [14, 15, 16, 20]], m, { ...vorn, um: .02 }); teil([[1.112, 1.112, 0], [1.11, 1.112, .045], [1.127, 1.09, .05], [1.129, 1.09, 0]], [[0, 1, 2, 3]], M.black, vorn);
+    teil(E, [[0, 1, 10, 9], [1, 2, 7, 8, 12, 10], [2, 3, 7], [3, 4, 8, 7], [11, 12, 14, 13], [8, 14, 12], [8, 4, 5, 15, 14], [5, 6, 16, 15], [6, 18, 17, 16], [13, 14, 20, 19], [14, 15, 16, 20]], m, { ...vorn, um: .02 }); teil([[1.112, 1.125, 0], [1.11, 1.124, .045], [1.127, 1.09, .05], [1.129, 1.09, 0]], [[0, 1, 2, 3]], M.black, vorn);
     const glas = curve([[1.179, 1.0605, .0555], [1.1735, 1.043, .0615], [1.1755, 1.006, .0535], [1.1835, .969, .0365], [1.1995, .942, .001]]), rahmen = curve([[1.167, 1.0505, .0745], [1.1665, 1.036, .0735], [1.1705, 1, .0645], [1.1815, .958, .045], [1.2045, .927, .001]]), hinten = curve([[1.115, 1.08, .13], [1.138, 1.038, .119], [1.16, 1.002, .1], [1.185, .96, .057], [1.2035, .921, .001]]), innen = curve([[1.163, 1.0515, .07], [1.1645, 1.036, .0725], [1.1695, 1, .064], [1.181, .958, .0445], [1.2035, .927, .001]]);
     for (const s of [1, -1]) for (const [a, b, w] of [[glas, rahmen, 0], [innen, hinten, -.006]]) { const q = net((u, v) => { const p = a.getPoint(u).lerp(b.getPoint(u), v), h = Math.sin(Math.PI * v) * w * Math.min(1, u * 5); return [p.x + h, p.y, s * (p.z + h * .8)]; }, 26, w ? 10 : 2, m); g.add(look ? own(q, m) : q); }
     // Scheinwerferfeld zwischen den Kanten, d = Abstand davor
