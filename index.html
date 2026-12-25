@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Simson S51 Tuning Simulator</title>
+<meta name="claude:search" content="Ein 3D-Handyspiel rund um Simson S51, Schwalbe KR51/2 und die Roller Yamaha Aerox, Piaggio Zip und Vespa 50 Special. Man kauft Tuningteile im Shop, verschraubt sie in der Werkstatt, stimmt Düse und Zündung ab, misst die Leistung auf dem Rollenprüfstand und fährt mit Wheelies durch eine offene Landschaft mit drei Dörfern, Seitenstraßen und Feldwegen, auch zusammen mit Freunden. Weiße Menüs über einer begehbaren 3D-Garage. Auch: Moped-Tuning-Spiel, Garage-Simulator, Zweitakt-Dyno.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2b34">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body data-screen="start">
+<canvas id="gl" aria-label="3D-Ansicht des Mopeds in der Werkstatt"></canvas>
+<div id="spots"></div>
+
+<header id="top">
+  <button id="heim">Zur Werkstatt</button>
+  <div class="cash"><b id="money"></b><span id="best"></span></div>
+  <div class="tools">
+    <button id="view">Ansicht</button>
+    <button id="goalsBtn">Ziele <i id="goalN"></i></button>
+    <button id="sound" aria-pressed="true" aria-label="Ton"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h4l5 4v-13l-5 4z"/><path class="on" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/><path class="off" d="M17 9.500l5 5M22 9.500l-5 5"/></svg></button>
+  </div>
+</header>
+
+<section id="start">
+  <h1><img src="logo.svg" alt="Simson S51 Tuning Simulator"></h1>
+  <p id="load" role="status">Werkstatt wird aufgeschlossen …</p>
+  <div class="pickbike"><button id="go" class="main" data-start="s51" hidden>Simson S51</button><button id="goKr" class="main" data-start="schwalbe" hidden>Schwalbe KR51/2</button><button id="goAx" class="main" data-start="aerox" hidden>Yamaha Aerox</button><button id="goZi" class="main" data-start="zip" hidden>Piaggio Zip</button><button id="goVe" class="main" data-start="vespa" hidden>Vespa 50 Special</button></div>
+  <button id="goNetz" class="sec" hidden>Mit Freunden fahren</button>
+</section>
+
+<section id="sheet" aria-live="off">
+  <button id="grip" aria-label="Menü ein- oder ausklappen" aria-expanded="true"></button>
+  <div id="panel"></div>
+</section>
+
+<section id="ride" aria-label="Fahren">
+  <div class="tacho"><b id="kmh">0</b><span>km/h</span><small id="gang"></small><small id="rek"></small><button id="schaltart"></button></div>
+  <div id="ecke"><canvas id="karte" width="240" height="190" role="img" aria-label="Karte"></canvas><button id="freunde">Freunde</button><button id="wenden" hidden>Wenden</button></div>
+  <div id="abbiegen" hidden></div>
+  <div id="wheel"><b id="wm">0 m</b><div class="winkel"><i id="zone"></i><i id="zeiger"></i></div><small>Im grünen Bereich halten</small></div>
+  <div class="hand links"><div class="schalt"><button data-gang="-1" aria-label="Gang runter">Gang −</button><b id="gz">1</b><button data-gang="1" aria-label="Gang hoch">Gang +</button></div><button data-ein="zieh" class="zieh">Hochziehen</button><div><button data-ein="links" aria-label="Nach links lenken"><svg viewBox="0 0 24 24"><path d="M15 5l-8 7 8 7"/></svg></button><button data-ein="rechts" aria-label="Nach rechts lenken"><svg viewBox="0 0 24 24"><path d="M9 5l8 7-8 7"/></svg></button></div></div>
+  <div class="hand rechts"><button data-ein="bremse">Bremse</button><button data-ein="gas" class="gas">Gas</button></div>
+</section>
+
+<nav id="nav">
+  <button data-go="werkstatt"><svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 1 5-3.9l-2.6 2.6 1.9 1.9 2.6-2.6a4 4 0 0 1-5.3 4.9L8 17.6A2.2 2.2 0 1 1 4.900 14.500L13 7.500"/></svg>Werkstatt</button>
+  <button data-go="shop"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1.500 11h-13zM8 9a4 4 0 0 1 8 0"/></svg>Shop</button>
+  <button data-go="optik"><svg viewBox="0 0 24 24"><path d="M5 4h12v5H5zM17 6h3v5h-9v3M9.500 14h3v6h-3z"/></svg>Optik</button>
+  <button data-go="tune"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Abstimmen</button>
+  <button data-go="dyno"><svg viewBox="0 0 24 24"><path d="M4 18a8.500 8.500 0 1 1 16 0M12 15l4-6"/></svg>Prüfstand</button>
+  <button data-go="fahren"><svg viewBox="0 0 24 24"><path d="M9 3L4 21M15 3l5 18M12 4v3M12 11v3M12 18v3"/></svg>Fahren</button>
+</nav>
+
+<dialog id="netz" aria-labelledby="nh"><div class="netz">
+  <div class="row"><h2 id="nh">Mit Freunden fahren</h2><button class="sec" id="nzu">Schließen</button></div>
+  <label for="nname"><b>Dein Name</b></label><input id="nname" type="text" maxlength="14" autocomplete="off" placeholder="Name">
+  <ul id="nleute"></ul>
+  <p id="nstand" role="status"></p>
+  <div id="nraum" hidden><label for="nraumname"><b>Raum</b></label><p>Denkt euch zusammen ein Wort aus. Wer das gleiche Wort eingibt, fährt mit. Auf dieser Seite klappt das nur für angemeldete Leute, die zu diesem Spiel eingeladen sind.</p><div class="zeile"><input id="nraumname" type="text" maxlength="20" autocomplete="off" autocapitalize="none" placeholder="z. B. zweitakt"><button class="main" id="nrein">Beitreten</button></div></div>
+  <div id="ndirekt" hidden>
+    <h3>Du eröffnest die Runde</h3><p>1. Einladung erstellen und deinem Freund schicken, zum Beispiel per WhatsApp. Jeder Freund braucht eine eigene.</p><button class="main" id="nein">Einladung erstellen</button>
+    <p>2. Er schickt dir eine Antwort zurück. Die hier einfügen:</p><textarea id="nantwort" rows="2" spellcheck="false" aria-label="Antwort deines Freundes"></textarea><button class="main" id="nverb">Verbinden</button>
+    <h3>Du wurdest eingeladen</h3><p>Einladung hier einfügen, dann die Antwort zurückschicken:</p><textarea id="neinl" rows="2" spellcheck="false" aria-label="Einladung deines Freundes"></textarea><button class="main" id="nannehmen">Antwort erstellen</button>
+    <div id="ncode" hidden><label for="ntext"><b id="nwas"></b></label><textarea id="ntext" rows="3" readonly></textarea><div class="zeile"><button class="main" id="nkopie">Kopieren</button><button class="sec" id="nteilen">Teilen</button></div></div>
+    <p class="mute">Lasst das Spiel offen, bis ihr verbunden seid. Ihr verbindet euch direkt miteinander, dabei sehen eure Geräte gegenseitig ihre Internetadresse. Schickt Codes nur Leuten, die ihr kennt.</p>
+  </div>
+  <button class="sec" id="nende" hidden>Verbindung trennen</button>
+</div></dialog>
+<dialog id="goals" aria-labelledby="gh"><div id="goalList"></div></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
