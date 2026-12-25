@@ -70,9 +70,33 @@ const heck = s => { const h = haut(HECK, s); return (u, v, d = 0) => { const p =
 
 // Zylinderteile der Simson-Werkstatt, verkleinert auf den kleinen Piaggio-Fuß
 const klein = g => { g.scale.set(.74, .87, .74); return g; };
+// geprägtes Zeichen: helle Kante über dunkler Kante
+let _sito; const sitoLogo = () => _sito ||= canvasTex(420, 300, c => {
+  c.lineWidth = 9; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 92px "Barlow Condensed", sans-serif';
+  for (const [d, f] of [[5, '#0c0d0e'], [0, '#6f7476']]) {
+    c.strokeStyle = c.fillStyle = f; for (const [a, b] of [[3.5, 5.93], [.36, 2.78]]) { c.beginPath(); c.arc(210 + d, 150 + d, 122, a, b); c.stroke(); }
+    c.strokeRect(18 + d, 98 + d, 384, 104); c.fillText('SITO PLUS', 210 + d, 156 + d, 350);
+  }
+});
+// Sito Plus nach dem Produktfoto: runde Dose, ovaler Hitzeschild mit Mulde, Schlitz und geprägtem Schriftzug, Haltearm oben, Endrohr hinten
+const sitoPlus = () => {
+  const k = M.blackHot, A = [.17, .322], B = [-.17, .414], R = .061, L = .174, sm = dop(std(0x36393a, .15, .42)), t = group(), pl = .013;
+  const dose = latheZ([[.001, -L], [.024, -L + .002], [.042, -L + .012], [R - .002, -L + .034], [R, -L + .046], [R + .0012, -L + .047], [R + .0012, -L + .05], [R, -L + .051], [R, L - .051], [R + .0012, L - .05], [R + .0012, L - .047], [R, L - .046], [R - .002, L - .034], [.042, L - .012], [.024, L - .002], [.001, L]], k, 72); dose.rotation.y = Math.PI / 2;
+  const schlitz = (x, y) => { const u = (x - .04) * .97 - (y - .008) * .24, v = (x - .04) * .24 + (y - .008) * .97; return Math.hypot(u / .043, v / .0125); };
+  const hoch = (x, y) => { const r = Math.hypot(x / .168, y / .056), rund = Math.sqrt(R * R - y * y) + .0016; return rund + pl * weich(1, .84, r) - .011 * weich(.74, .62, r) - .016 * weich(1, .7, schlitz(x, y)); };
+  const el = (rx, ry, x0, y0, dreh, dz) => (u, v) => { const a = u * 2 * Math.PI, X = Math.cos(a) * rx * v, Y = Math.sin(a) * ry * v, x = x0 + X * Math.cos(dreh) - Y * Math.sin(dreh), y = y0 + X * Math.sin(dreh) + Y * Math.cos(dreh); return [x, y, hoch(x, y) + dz]; };
+  t.add(dose, own(net(el(.168, .056, 0, 0, 0, 0), 120, 60, sm), sm), net(el(.037, .0098, .04, .008, -.24, .0022), 48, 10, M.black));
+  for (const [x, y] of [[-.062, .012], [.136, -.002]]) { const z = hoch(x, y); t.add(rod([x, y, z - .006], [x, y, z + .004], .0105, M.black, .0085, 28), rod([x, y, z], [x, y, z + .0052], .0045, M.steel, .0045, 6)); }
+  const z = hoch(-.018, -.012), sl = std(0xffffff, .1, .5, { transparent: true, map: sitoLogo() }), q = own(mesh(new THREE.PlaneGeometry(.042, .03), sl), sl); q.castShadow = false; q.position.set(-.018, -.012, z + .0012); t.add(q);
+  t.add(rod([-L + .012, -.022, 0], [-L - .026, -.027, .004], .0115, k, .0115, 32), rod([-L - .0255, -.0269, .004], [-L - .0265, -.027, .004], .009, M.black, .009, 32));
+  const arm = plate(shape([[-.05, .05], [.05, .05], [.03, .085], [.034, .128], [.012, .136], [-.03, .1]], true), .012, k, .003); arm.position.z = -.03; t.add(arm, rod([.022, .128, -.045], [.022, .128, -.005], .0125, k, .0125, 28), rod([.022, .128, -.0046], [.022, .128, -.0044], .006, M.black, .006, 20)); // Haltearm mit Buchse
+  t.position.set(0, (A[1] + B[1]) / 2, .182); t.rotation.z = Math.atan2(A[1] - B[1], A[0] - B[0]);
+  return group(box(.05, .007, .06, M.steel, [.433, .27, 0], [0, 0, .09], .003), tube([[.436, .273, 0], [.446, .25, .006], [.44, .222, .035], [.4, .228, .09], [.33, .25, .14], [.26, .278, .168], [.15, .327, .182]], .0135, k, 50), t, box(.03, .05, .012, k, [.05, .36, .14]));
+};
 export const ZBUILD = {
   ...XBUILD, zylinder: p => klein(BUILD.zylinder(p)), kopf: p => klein(BUILD.kopf(p)),
   auspuff(p, esd) {
+    if (p.look.topf === 'sitoplus') return sitoPlus();
     if (p.look.topf !== 'zip') return XBUILD.auspuff(p, esd);
     // Serientopf: schwarze Dose mit grauem Hitzeschild und drei Schrauben
     const k = M.blackHot, A = [.17, .316], B = [-.17, .418], w = Math.atan2(B[1] - A[1], B[0] - A[0]), t = group(plate(rrect(.36, .108, .05), .092, k, .034, 8)), sm = std(0x6d7174, .55, .5);
