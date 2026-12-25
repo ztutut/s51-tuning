@@ -1,18 +1,19 @@
 // Produktbilder: rendert die echten 3D-Teile des Spiels in kleine Bilder
 import * as THREE from 'three';
-import { PARTS } from './catalog.js';
+import { PARTS, FRESH } from './catalog.js';
 import { BUILD, Bike, esdTopf, makeWheel } from './bike.js';
 import { Schwalbe } from './schwalbe.js';
 import { Aerox, XBUILD, xrad } from './aerox.js';
 import { Zip, ZBUILD } from './zip.js';
 import { Vespa, VBUILD, vrad } from './vespa.js';
 import { Sfera, SBUILD } from './sfera.js';
+import { Beta, BBUILD, rad } from './beta.js';
 import { group } from './geo.js';
 
 const cache = {}, queue = new Set();
 // Teile, die an mehrere Roller passen, werden am gewählten fotografiert
 let roller; export const fuer = bike => { roller = bike; };
-const key = id => (['zip', 'vespa', 'sfera'].includes(roller) && PARTS[id].nur?.includes(' ') ? `${id}@${roller}` : id);
+const key = id => (['zip', 'vespa', 'sfera', 'beta'].includes(roller) && PARTS[id].nur?.includes(' ') ? `${id}@${roller}` : id);
 const minis = {}; let scene, cam, mini, holder;
 
 // Kamera je Optik-Kategorie: [Ziel, Blickrichtung, Bildhöhe]
@@ -56,6 +57,11 @@ const SFE = {
   xblinker: [[1.24, .66, .1], [1, .12, .75], .44], xfender: [[1.3, .4, 0], [.7, .3, 1], .62], xsitz: [[.28, .79, 0], [-.4, .5, 1], .84],
 };
 
+const BET = {
+  xdekor: [[.45, .74, 0], [.2, .14, 1], 1.1], xlenker: [[1.0, 1.17, 0], [-1, .55, .3], 1], xgriffe: [[.9, 1.18, .33], [-.3, .5, 1], .3], xspiegel: [[.98, 1.25, 0], [-1, .3, .5], 1.1], xlicht: [[1.18, 1.06, 0], [1, .1, .45], .42], xblinker: [[1.1, 1.0, 0], [1, .15, .4], .55], xkz: [[-.38, .8, 0], [-1, .12, .4], .36],
+  bsitz: [[.4, .84, 0], [-.3, .5, 1], .9], bhebel: [[1.0, 1.18, .3], [.7, .8, .8], .36], bhand: [[1.0, 1.17, .3], [1, .3, .7], .42], bspeich: [[1.428, .338, 0], [.4, .1, 1], .8], brast: [[.45, .25, .15], [.4, .7, 1], .2], bdeckel: [[.58, .37, .1], [.25, .1, 1], .28], bschlauch: [[.76, .5, -.08], [.1, .1, -1], .42], bkschutz: [[.2, .37, -.09], [-.1, .15, -1], .62],
+};
+
 function draw(R, env, k) {
   const [id, an] = k.split('@');
   if (!scene) {
@@ -65,20 +71,20 @@ function draw(R, env, k) {
   }
   const p = PARTS[id]; let target, dir, size, obj;
   if (p.motor || ['esd', 'xesd', 'felgen', 'reifen', 'xfelgen', 'xring', 'xreifen'].includes(p.slot)) {
-    const ve = p.nur === 'vespa' || an === 'vespa', x = p.nur?.includes('aerox'), sf = p.nur === 'sfera' || an === 'sfera', z = sf || p.nur === 'zip' || an === 'zip', B = ve ? VBUILD : sf ? SBUILD : z ? ZBUILD : x ? XBUILD : BUILD, zw = l => ({ ...l, zoll: 10 });
-    obj = p.slot.endsWith('esd') ? p.look ? esdTopf([.13, 0, 0], [-.13, 0, 0], p.look) : B.auspuff(PARTS[x ? 'sa35594' : 'apz28s']) : p.motor ? B[p.slot](p) : ve ? vrad(p.slot === 'xfelgen' ? p.look : PARTS.vsw0.look, p.slot === 'xreifen' ? p.look : PARTS.vst0.look) : z ? xrad(zw(p.slot === 'xfelgen' ? { ...p.look, ...(sf && { n: 5, stern: 1 }) } : { ...PARTS[sf ? 'sfw0' : 'zpw0'].look, ring: p.slot === 'xring' ? p.look : null }), p.slot === 'xreifen' ? p.look : PARTS.zpt0.look) : x ? xrad(p.slot === 'xfelgen' ? p.look : { ...PARTS.xw0.look, ring: p.slot === 'xring' ? p.look : null }, p.slot === 'xreifen' ? p.look : PARTS.xt0.look) : makeWheel(p.slot === 'felgen' ? p.look : PARTS.w0.look, p.slot === 'reifen' ? p.look : PARTS.t0.look);
+    const be = p.nur === 'beta' || an === 'beta', ve = p.nur === 'vespa' || an === 'vespa', x = p.nur?.includes('aerox'), sf = p.nur === 'sfera' || an === 'sfera', z = sf || p.nur === 'zip' || an === 'zip', B = be ? BBUILD : ve ? VBUILD : sf ? SBUILD : z ? ZBUILD : x ? XBUILD : BUILD, zw = l => ({ ...l, zoll: 10 });
+    obj = p.slot.endsWith('esd') ? p.look ? esdTopf([.13, 0, 0], [-.13, 0, 0], p.look) : B.auspuff(PARTS[be ? 'sa298818' : x ? 'sa35594' : 'apz28s']) : p.motor ? B[p.slot](p) : be ? rad(p.look, true) : ve ? vrad(p.slot === 'xfelgen' ? p.look : PARTS.vsw0.look, p.slot === 'xreifen' ? p.look : PARTS.vst0.look) : z ? xrad(zw(p.slot === 'xfelgen' ? { ...p.look, ...(sf && { n: 5, stern: 1 }) } : { ...PARTS[sf ? 'sfw0' : 'zpw0'].look, ring: p.slot === 'xring' ? p.look : null }), p.slot === 'xreifen' ? p.look : PARTS.zpt0.look) : x ? xrad(p.slot === 'xfelgen' ? p.look : { ...PARTS.xw0.look, ring: p.slot === 'xring' ? p.look : null }, p.slot === 'xreifen' ? p.look : PARTS.xt0.look) : makeWheel(p.slot === 'felgen' ? p.look : PARTS.w0.look, p.slot === 'reifen' ? p.look : PARTS.t0.look);
     holder.add(obj);
     const b = new THREE.Box3().setFromObject(obj), s = b.getSize(new THREE.Vector3());
     target = b.getCenter(new THREE.Vector3()); size = Math.max(s.x, s.y, s.z) * (p.slot === 'auspuff' || p.slot.endsWith('esd') ? (p.nur ? 1.2 : 1.05) : 1.5);
     dir = { auspuff: [.35, .25, 1], esd: [-.75, .4, 1], xesd: [-.75, .4, 1], kupplung: [.6, .35, -1], vario: [.6, .35, -1], getriebe: [.6, .25, -1], zuendung: [.6, .35, 1], felgen: [.8, .15, 1], xfelgen: [.35, .12, 1], xring: [.35, .12, 1] }[p.slot] || [.75, .55, 1];
     if (p.slot.endsWith('reifen')) { target.set(.0, .16, 0); size = .42; if (z || ve) target.y = .12; dir = [.5, .8, .75]; }
   } else {
-    const kr = p.nur === 'schwalbe' || p.slot[0] === 'k' && p.slot in KR, ve = p.nur === 'vespa' || an === 'vespa', sf = p.nur === 'sfera' || an === 'sfera', zi = sf || p.nur?.startsWith('zip') || an === 'zip', ax = p.nur?.includes('aerox'), ro = ve || zi || ax, art = ve ? 've' : sf ? 'sf' : zi ? 'zi' : ax ? 'ax' : kr; mini = minis[art];
-    if (!mini) { mini = minis[art] = new (ve ? Vespa : sf ? Sfera : zi ? Zip : ax ? Aerox : kr ? Schwalbe : Bike)(); mini.text = 'DEIN TEXT'; for (const [s, t] of Object.entries(ve ? { zylinder: 'vsz0', kopf: 'vsh0', auspuff: 'vsa0', vergaser: 'vsv10', filter: 'vsf0' } : zi ? { zylinder: 'zpz0', kopf: 'zph0', auspuff: 'zpa0', vergaser: 'zpv12', filter: 'zpf0' } : ax ? { zylinder: 'xz0', kopf: 'xh0', auspuff: 'xa0', vergaser: 'xv12', filter: 'xf0' } : { zylinder: 'z50s', kopf: 'h0', auspuff: 'a0', vergaser: 'v16' })) mini.setPart(s, t); }
+    const kr = p.nur === 'schwalbe' || p.slot[0] === 'k' && p.slot in KR, be = p.nur === 'beta' || an === 'beta', ve = p.nur === 'vespa' || an === 'vespa', sf = p.nur === 'sfera' || an === 'sfera', zi = sf || p.nur?.startsWith('zip') || an === 'zip', ax = p.nur?.includes('aerox'), ro = be || ve || zi || ax, art = be ? 'be' : ve ? 've' : sf ? 'sf' : zi ? 'zi' : ax ? 'ax' : kr; mini = minis[art];
+    if (!mini) { mini = minis[art] = new (be ? Beta : ve ? Vespa : sf ? Sfera : zi ? Zip : ax ? Aerox : kr ? Schwalbe : Bike)(); mini.text = 'DEIN TEXT'; for (const [s, t] of Object.entries(be ? FRESH.beta.build : ve ? { zylinder: 'vsz0', kopf: 'vsh0', auspuff: 'vsa0', vergaser: 'vsv10', filter: 'vsf0' } : zi ? { zylinder: 'zpz0', kopf: 'zph0', auspuff: 'zpa0', vergaser: 'zpv12', filter: 'zpf0' } : ax ? { zylinder: 'xz0', kopf: 'xh0', auspuff: 'xa0', vergaser: 'xv12', filter: 'xf0' } : { zylinder: 'z50s', kopf: 'h0', auspuff: 'a0', vergaser: 'v16' })) mini.setPart(s, t); }
     const o = { lack: 'l0', rahmen: 'r0', dekor: 'd1', felgen: 'w0', reifen: 't0', lenker: 'b0', sitz: 'q0', blech: 'g0', ksitz: 'kq0', klenker: 'kl0' };
-    if (ve) { mini.style({ lack: 'vsl1' }, ['vskz', id]); mini.lid.visible = p.slot !== 'xdaempfer'; } else if (ro) mini.style({ lack: sf ? 'sfl0' : zi ? 'zpl0' : 'xl0' }, id === 'xkz' ? [id] : ['xkz', ...(zi && !sf && id !== 'zpbg' ? ['zpbg'] : []), id, ...(p.slot === 'xvorbau' ? ['sa26586'] : [])]); else if (!(p.slot in o)) mini.style(o, [id]); else mini.style({ ...o, [p.slot]: id }, kr ? ['kt0'] : []);
+    if (be) mini.style({ lack: 'bel0' }, ['xkz', 'xspx', id].filter(x => x !== 'xspx' || p.slot !== 'xspiegel')); else if (ve) { mini.style({ lack: 'vsl1' }, ['vskz', id]); mini.lid.visible = p.slot !== 'xdaempfer'; } else if (ro) mini.style({ lack: sf ? 'sfl0' : zi ? 'zpl0' : 'xl0' }, id === 'xkz' ? [id] : ['xkz', ...(zi && !sf && id !== 'zpbg' ? ['zpbg'] : []), id, ...(p.slot === 'xvorbau' ? ['sa26586'] : [])]); else if (!(p.slot in o)) mini.style(o, [id]); else mini.style({ ...o, [p.slot]: id }, kr ? ['kt0'] : []);
     holder.add(mini.root); obj = mini.root;
-    [target, dir, size] = ve ? VE[id] || VE[p.slot] : sf && SFE[p.slot] ? SFE[p.slot] : zi ? ZI[id] || ZI[p.slot] : ax ? AX[id] || AX[p.slot] : kr ? KR[p.slot] : OPT[id] || OPT[p.slot]; target = new THREE.Vector3(...target);
+    [target, dir, size] = be ? BET[id] || BET[p.slot] : ve ? VE[id] || VE[p.slot] : sf && SFE[p.slot] ? SFE[p.slot] : zi ? ZI[id] || ZI[p.slot] : ax ? AX[id] || AX[p.slot] : kr ? KR[p.slot] : OPT[id] || OPT[p.slot]; target = new THREE.Vector3(...target);
   }
   cam.position.set(...dir).normalize().multiplyScalar(size / 2 / Math.tan(cam.fov * Math.PI / 360)).add(target); cam.lookAt(target);
   const n = 256, pr = R.getPixelRatio(), c = document.createElement('canvas'); c.width = c.height = n;

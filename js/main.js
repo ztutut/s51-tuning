@@ -7,6 +7,7 @@ import { Aerox } from './aerox.js';
 import { Zip } from './zip.js';
 import { Vespa } from './vespa.js';
 import { Sfera } from './sfera.js';
+import { Beta } from './beta.js';
 import { Strecke } from './strecke.js';
 import { STRASSEN, stelle, zurStrasse } from './wege.js';
 import { Fahrer } from './fahrer.js';
@@ -46,7 +47,7 @@ function look(x, y, z, yaw, pitch, dist) {
   goal.t.set(x, y, z); goal.pitch = pitch; goal.dist = dist;
   goal.yaw = yaw + Math.round((view.yaw - yaw) / 6.2832) * 6.2832; // kürzester Weg
 }
-const bikeLook = (yaw = .45, pitch = .14, dist = 2.75) => look(bike.root.position.x + .56, bike.root.position.y + .54, 0, yaw, pitch, dist);
+const bikeLook = (yaw = .45, pitch = .14, dist = 2.75) => (S.bike === 'beta' ? look(bike.root.position.x + .64, bike.root.position.y + .62, 0, yaw, pitch, dist * 1.17) : look(bike.root.position.x + .56, bike.root.position.y + .54, 0, yaw, pitch, dist)); // die Beta ist länger und höher
 function partLook(slot) {
   const m = bike.mountOf(PARTS[job?.id || S.build[slot]]), [x, y, z] = m.at, [cx, cy, cz] = m.cam, p = bike.root.position;
   look(p.x + x, p.y + y, z * .5, Math.atan2(cx, cz), Math.atan2(cy, Math.hypot(cx, cz)) + .06, Math.hypot(cx, cy, cz) * 1.05);
@@ -168,7 +169,7 @@ function render(top) {
 
 // ---------- Fahrzeugwahl ----------
 const bikes = {};
-const bau = id => new ({ schwalbe: Schwalbe, aerox: Aerox, zip: Zip, sfera: Sfera, vespa: Vespa }[id] || Bike)();
+const bau = id => new ({ schwalbe: Schwalbe, aerox: Aerox, zip: Zip, sfera: Sfera, vespa: Vespa, beta: Beta }[id] || Bike)();
 function mount() {
   const old = bike; bike = bikes[S.bike] ||= bau(S.bike);
   if (old && old !== bike) { bike.root.position.copy(old.root.position); bike.legs.visible = old.legs.visible; scene.remove(old.root); }
@@ -221,7 +222,7 @@ function pShop() {
   return chips(slots(), cat, 'cat') + (brands.length > 1 ? chips([{ id: '', name: 'Alle Hersteller' }, ...brands.map(b => ({ id: b, name: b }))], brand, 'brand') : '') +
     `<div class="list">${list.map(p => `<div class="part">${thumbs.img(p.id)}<div><span class="brand">${p.brand}</span><h3>${p.name}</h3><p>${p.info}</p>${specs(p)}${fitNote(p)}
       <div class="act">${has(p.id) ? (installed(p.id) ? '<span class="tag">Verbaut</span>' : `<span class="tag">Im Lager</span><button class="main" data-inst="${p.id}" ${fits(p, S.build) ? '' : 'disabled'}>Einbauen</button>`) : `${price(p)}<button class="main" data-buy="${p.id}" ${S.money < p.price ? 'disabled' : ''}>${S.money < p.price ? 'Zu teuer' : 'Kaufen'}</button>`}</div></div></div>`).join('')}</div>
-    <p class="mute" style="margin-top:12px">${ROLLER.includes(S.bike) ? 'Alle Rollerteile gibt es so bei Scooter Attack, Preise vom Dezember 2026.' : 'Preise aus einer Shop-Recherche im Dezember 2026. „Richtpreis“ ist geschätzt.'} Bilder zeigen die 3D-Modelle des Spiels.</p>`;
+    <p class="mute" style="margin-top:12px">${ROLLER.includes(S.bike) ? 'Alle Teile gibt es so bei Scooter Attack, Preise vom Dezember 2026.' : 'Preise aus einer Shop-Recherche im Dezember 2026. „Richtpreis“ ist geschätzt.'} Bilder zeigen die 3D-Modelle des Spiels.</p>`;
 }
 
 const textField = o => (opt === 'dekor' && o.dekor === 'd6' ? `<div class="dial"><label for="tankText"><b>Dein Schriftzug auf dem Tank</b></label><input id="tankText" type="text" maxlength="14" autocomplete="off" placeholder="SIMSON"></div>` : '');
@@ -241,7 +242,7 @@ function setTint(v) {
 // Offener Aerox-Lenker: Verkleidung, Uhren und Serienblinker entfallen
 const hatTopf = () => PARTS[S.build.auspuff].look.type === 'reso', TOPF = '<p class="warn">Dein Auspuff hat keinen abnehmbaren Endschalldämpfer. Du brauchst einen Resonanzauspuff.</p>';
 const tipp = (p, an) => { const offen = an.some(id => PARTS[id].bar);
-  if (!ROLLER.includes(S.bike)) return '';
+  if (!ROLLER.includes(S.bike) || S.bike === 'beta') return '';
   if (p.bar) return 'Ersetzt Lenkerverkleidung, Tacho und vordere Blinker.';
   if (p.slot === 'xvorbau' && !offen) return 'Nur mit offenem Lenker zu sehen.';
   return offen && (p.slot === 'xverkl' || (p.slot === 'xblinker' && !['mini', 'none'].includes(p.look))) ? 'Passt nur an die Serienverkleidung.' : ''; };
@@ -304,6 +305,8 @@ function optLook() {
   const [yaw, pitch, dist, x = .56, y = .54] = { esd: [-.5, .15, 1.5, -.12, S.bike === 'schwalbe' ? .2 : .4], xesd: [.45, .12, 1.3, .06, .4], lack: [.5, .16, 2.6], rahmen: [.2, .1, 2.4], dekor: [.15, .16, 1.7, .6, .72], felgen: [1, .08, 1.9, .9, .35], reifen: [.9, .1, 2, .8, .35], lenker: [-.9, .4, 1.7, .85, .85], sitz: [-.5, .4, 1.8, .12, .7], kmotor: [.45, .18, 1.6, .55, .48], kschild: [2.2, .2, 2, .85, .6], klenker: [-.9, .4, 1.7, .85, .88], kvorn: [.35, .05, 1.9, .95, .42], khinten: [-.3, .05, 1.9, .1, .42], ksitz: [-.5, .4, 1.8, .15, .78], kblinker: [.9, .25, 1.9, .85, .85], kheck: [-1.05, .15, 1.4, -.3, .5], ktraeger: [-.9, .35, 1.5, -.25, .65], blech: [.75, .16, 2.5], anbau: [.8, .2, 2.7],
     griffe: [-.9, .4, 1.5, .8, .9], hebel: [.7, .45, 1.5, .9, .92], spiegel: [-.9, .3, 1.9, .85, .95], bruecke: [.9, .4, 1.2, .95, .85], licht: [1.15, .1, 1.3, 1.02, .82], blinker: [.95, .15, 1.8, .9, .75], heck: [-1.05, .15, 1.4, -.22, .55], daempfer: [-.25, .1, 1.4, .1, .45], streben: [.35, .06, 1.6, .66, .5], deckel: [.35, .6, 1.1, .7, .8], xdekor: [.35, .16, 2.6], xplaste: [.45, .08, 2.6], xfelgen: [.35, .08, 2.4, .62, .32], xreifen: [.9, .1, 2, .8, .3], xlenker: [.8, .25, 1.2, .92, 1.0], xverkl: [.95, .2, 1.4, .95, 1.02], xring: [.35, .08, 2.4, .62, .32], xvorbau: [.8, .25, 1.2, .92, 1.0], xhoch: [2.7, .12, 1.1, -.05, .4], xluft: [.35, .1, 1.3, .3, .3], xkick: [2.9, .15, 1.4, .1, .32], xgriffe: [-.7, .4, 1.3, .8, 1.06], xspiegel: [-.9, .25, 1.9, .85, 1.1], xglas: [.95, .2, 1.6, .95, 1], xneon: [.4, .1, 2.6], xlicht: [1.2, .12, 1.2, 1.2, .72], xblinker: [.95, .2, 1.6, .95, 1], xheck: [-1.15, .2, 1.3, -.12, .8], xgabel: [.45, .06, 1.7, 1.2, .4], xfender: [.6, .16, 1.6, 1.25, .42], xbremse: [2.55, .05, 1.3, 1.22, .3], xdaempfer: [4.2, .15, 1.2, .04, .48], xsitz: [-.5, .4, 1.8, .4, .8], xvd: [3.3, .1, 1.3, .15, .36], xtritt: [.35, .55, 1.6, .62, .5], vkask: [1.05, .15, 1.5, 1.04, .7], vhebel: [.75, .4, 1.3, .85, .98], vtacho: [-1.1, .75, .9, .85, 1.0], vleist: [.5, .5, 1.6, .65, .32], vstand: [.35, .06, 1.6, .66, .15], vemb: [1.05, .15, 1.4, 1.0, .75],
     ...(['aerox', 'zip', 'sfera'].includes(S.bike) && { anbau: [-.95, .1, 1.7, -.1, .5] }), // dort sitzen die Anbauteile hinten
+    ...(S.bike === 'beta' && { xesd: [-.35, .12, 1.4, .02, .7], lack: [.5, .16, 3, .66, .62], anbau: [-1, .15, 1.5, -.3, .8], xdekor: [.3, .14, 2.8, .5, .7], xfelgen: [.35, .08, 2.9, .7, .4], xlenker: [-.85, .4, 1.6, 1.0, 1.15], xgriffe: [-.8, .4, 1.3, .92, 1.17], xspiegel: [-.9, .3, 2, .95, 1.2], xlicht: [1.1, .1, 1.3, 1.18, 1.05], xblinker: [1, .15, 2.2, .9, .95],
+      bsitz: [-.4, .35, 1.8, .4, .85], bhebel: [.8, .4, 1.4, 1.0, 1.17], bhand: [.95, .25, 1.6, 1.0, 1.15], bspeich: [.35, .08, 2.9, .7, .4], brast: [.35, .3, 1.2, .45, .27], bdeckel: [.1, .08, 1.1, .58, .37], bschlauch: [3, .1, 1.3, .75, .5], bkschutz: [3.2, .1, 1.5, .15, .38] }),
     ...(S.bike === 'vespa' && { xesd: [2.75, .1, 1.4, -.1, .25], xdaempfer: [-.45, .04, 1.2, -.05, .28], xluft: [.3, .08, 1.2, .08, .32], xgriffe: [-.7, .4, 1.3, .82, .97], xfender: [.6, .16, 1.6, 1.15, .42], xfelgen: [2.8, .08, 2.4, .62, .3], xsitz: [-.6, .35, 1.7, .25, .72] }) }[opt];
   look(bike.root.position.x + x, bike.root.position.y + y, 0, yaw, pitch, dist);
 }
@@ -360,7 +363,7 @@ function spots() {
     tween(.3, k => b.style.setProperty('--p', k * 100 + '%')).then(() => { b.classList.add('done'); $('boltN').textContent = `${++job.bolts} von ${all.length}`; if (job.bolts === all.length) job.done(); });
   }));
   else if (screen === 'werkstatt' && !job && !slot) for (const s of slots()) if (!['kolben', 'stutzen', 'kupplung', 'getriebe'].includes(s.id)) {
-    const at = !ROLLER.includes(S.bike) && { zylinder: [.7, .4, .07], kopf: [.765, .475, .05], vergaser: [.6, .45, .05], filter: [.5, .55, .12] }[s.id] || bike.mountOf(PARTS[S.build[s.id]]).at;
+    const at = !ROLLER.includes(S.bike) && { zylinder: [.7, .4, .07], kopf: [.765, .475, .05], vergaser: [.6, .45, .05], filter: [.5, .55, .12] }[s.id] || (m => m.punkt || m.at)(bike.mountOf(PARTS[S.build[s.id]]));
     add('', at, s.name + ' auswählen', '', () => { if (busy) return; snd.init(); slot = s.id; render(true); partLook(slot); keepChip(); });
   }
 }
@@ -504,7 +507,7 @@ function smoke(dt, rate) {
   puffT += dt * rate * 26;
   for (const s of puffs) {
     const u = s.userData; u.a += dt;
-    if (u.a > 1.3) { s.visible = false; if (puffT < 1) continue; puffT = 0; u.a = 0; s.visible = true; (F ? welt.scene : scene).add(s); const l = PARTS[S.build.auspuff].look, [ex, ey] = S.bike === 'vespa' ? l.type === 'reso' ? [.33, .238] : [-.07, .122] : S.bike === 'zip' || S.bike === 'sfera' ? l.type === 'reso' ? [-.232, .332] : l.topf === 'sfera' ? [.215, .275] : l.topf === 'sitobauch' ? [.29, .32] : l.topf === 'zip' || l.topf === 'sitoplus' ? [.2, .355] : [.11, .433] : S.bike === 'aerox' ? l.type === 'reso' ? [-.232, .374] : [.11, .475] : l.type === 'reso' && S.bike === 'schwalbe' ? [.36, .255] : l.high ? [.33, .555] : l.type === 'reso' ? [.37, .42] : [.29, .213]; bike.root.localToWorld(s.position.set(-ex, ey, l.high ? .207 : S.bike === 'vespa' ? -.158 : ROLLER.includes(S.bike) ? .22 : .17)); const w = F ? lage.rotation.y : 0, vx = -.7 - Math.random() * .5 - rate; u.v = [vx * Math.cos(w), .1 + Math.random() * .25, -vx * Math.sin(w) + (Math.random() - .5) * .25]; u.o = .1 + rate * .14; }
+    if (u.a > 1.3) { s.visible = false; if (puffT < 1) continue; puffT = 0; u.a = 0; s.visible = true; (F ? welt.scene : scene).add(s); const l = PARTS[S.build.auspuff].look, [ex, ey] = S.bike === 'beta' ? [.21, .86] : S.bike === 'vespa' ? l.type === 'reso' ? [.33, .238] : [-.07, .122] : S.bike === 'zip' || S.bike === 'sfera' ? l.type === 'reso' ? [-.232, .332] : l.topf === 'sfera' ? [.215, .275] : l.topf === 'sitobauch' ? [.29, .32] : l.topf === 'zip' || l.topf === 'sitoplus' ? [.2, .355] : [.11, .433] : S.bike === 'aerox' ? l.type === 'reso' ? [-.232, .374] : [.11, .475] : l.type === 'reso' && S.bike === 'schwalbe' ? [.36, .255] : l.high ? [.33, .555] : l.type === 'reso' ? [.37, .42] : [.29, .213]; bike.root.localToWorld(s.position.set(-ex, ey, l.high ? .207 : S.bike === 'vespa' ? -.158 : S.bike === 'beta' ? .148 : ROLLER.includes(S.bike) ? .22 : .17)); const w = F ? lage.rotation.y : 0, vx = -.7 - Math.random() * .5 - rate; u.v = [vx * Math.cos(w), .1 + Math.random() * .25, -vx * Math.sin(w) + (Math.random() - .5) * .25]; u.o = .1 + rate * .14; }
     s.position.x += u.v[0] * dt; s.position.y += u.v[1] * dt; s.position.z += u.v[2] * dt; s.scale.setScalar(.06 + u.a * .4); s.material.opacity = u.o * (1 - u.a / 1.3);
   }
   if (puffT > 1) puffT = 1;
@@ -528,7 +531,7 @@ async function los() {
   if (F.hand && !S.wheelie) toast('Schalte mit „Gang +“, wenn die Taste leuchtet.');
   else if (!S.wheelie) toast('Bei etwa 15 km/h „Hochziehen“ drücken und Gas halten.');
 }
-// Von Hand oder Automatik; die Aerox hat eine Variomatik und keine Gänge
+// Von Hand oder Automatik; Roller mit Variomatik haben keine Gänge
 function schaltart() {
   F.hand = S.hand && !fE.p.vario; F.wunsch = 0; $('ride').classList.toggle('hand-an', F.hand);
   $('schaltart').hidden = fE.p.vario; $('schaltart').textContent = F.hand ? 'Schaltung: von Hand' : 'Schaltung: Automatik';

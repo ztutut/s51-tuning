@@ -29,7 +29,7 @@ export function setup(build, tune) {
   const vari = m ? Math.log(20100 * m.k / Math.sqrt(tune.gewicht) / rp) : 0;
   const varF = m ? m.eta * (1 - Math.min(.35, (Math.max(0, Math.abs(vari) - .03) / .4) ** 2 * 1.4)) : 1;
   const kmh = p.getriebe ? rpm => rpm / (p.getriebe.i * (m?.top || 1)) * (p.getriebe.u || 1.53) * .06 : rpm => speed(rpm, tune.ritzel);
-  return { p, z, a, i, c, vari, kmh, regel: m && 20100 * m.k / Math.sqrt(tune.gewicht), rp, intake, jetOpt, lambda, timOpt, heat, lazy, sport: z.sport,
+  return { p, z, a, i, c, vari, kmh, stufen: p.zylinder.nur === 'beta' ? AM6 : STUFEN, regel: m && 20100 * m.k / Math.sqrt(tune.gewicht), rp, intake, jetOpt, lambda, timOpt, heat, lazy, sport: z.sport,
     k: z.nm * ko.gain * h.comp * i.gain * jetF * timF * varF, limit: Math.round(rp * 1.28 / 100) * 100 };
 }
 
@@ -52,6 +52,9 @@ export const measured = (e, rpm) => {
 };
 
 const GEAR = { circ: 1.7, kr: 34, prim: 3.25, g4: 1.3 };
+// Übersetzung der Gänge relativ zum letzten. AM6: Zähnezahlen 12/36, 16/33, 19/29, 22/27, 24/25, 25/24
+export const AM6 = [[12, 36], [16, 33], [19, 29], [22, 27], [24, 25], [25, 24]].map(([a, b]) => b / a / (24 / 25));
+const STUFEN = [2.6, 1.7, 1.25, 1]; // shortcut: Gangstufen relativ zum 4. Gang sind genähert, bei Vorlage des Werkstatthandbuchs ersetzen
 const speed = (rpm, ritzel) => rpm / (GEAR.prim * GEAR.g4 * GEAR.kr / ritzel) * GEAR.circ * .06;
 
 export function vmax(e) {

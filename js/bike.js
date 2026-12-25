@@ -441,7 +441,7 @@ export class Bike {
   grips(g, pts, anbau, bm, low) {
     const c = M.chrome, k = M.black, part = sl => anbau.map(id => PARTS[id]).find(p => p?.slot === sl && (p.look || !p.price)), sm = this.tint(anbau.includes('sp1') ? 'sp1' : 'spiegel', k);
     const gx = part('xgriffe')?.look; const grp = gx ? null : part('griffe'), gr = grp?.look, gm = this.tint(grp?.id || 'gr0', gr ? ano(gr) : M.rubber, gr ? ano : lac), xm = gx && this.tint(part('xgriffe').id, gx.typ === 'cnc' ? ano(gx.col) : lac(gx.col), gx.typ === 'cnc' ? ano : lac);
-    const hp = part('hebel'), hl = hp?.look, hm = this.tint(hp?.id || 'hb0', hl ? ano(hl.col) : k, ano);
+    const hp = part('hebel') || part('bhebel'), hl = hp?.look, hm = this.tint(hp?.id || 'hb0', hl ? ano(hl.col) : k, ano);
     for (const s of [-1, 1]) {
       const cv = curve(pts(s)), len = cv.getLength(), at = d => cv.getPointAt(1 - d / len), dir = cv.getTangentAt(.9); // at: Meter ab Lenkerende
       (this.griff ??= {})[s] = at(.065); // hier greift der Fahrer zu

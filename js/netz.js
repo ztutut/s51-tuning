@@ -2,7 +2,7 @@
 // Alles, was von anderen kommt, wird hier geprüft, bevor das Spiel es benutzt.
 import { PARTS, SLOTS, OPTIK, FRESH, forBike } from './catalog.js';
 
-const FASSUNG = 3, MAX = 5; // Fassung hochzählen, wenn sich Straßennetz, Fahrzeuge oder Nachrichten ändern; höchstens fünf Mitfahrer
+const FASSUNG = 4, MAX = 5; // Fassung hochzählen, wenn sich Straßennetz, Fahrzeuge oder Nachrichten ändern; höchstens fünf Mitfahrer
 const zahl = (x, a, b, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d);
 export const pruefName = x => (typeof x === 'string' ? x.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 14) : '') || 'Mitfahrer';
 

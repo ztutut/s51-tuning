@@ -1,0 +1,185 @@
+// Beta RR 50 mit Minarelli AM6: nur Teile, die es bei Scooter Attack gibt (id = sa + Artikelnummer). Preise von dort, Stand Dezember 2026.
+const F = [50, 70, 77], RED = 0xc4140e, BLAU = 0x1450c8, SCHWARZ = 0x1a1b1d, ALU = 0xb9bcbf, ORANGE = 0xe85a0c, GELB = 0xf0b800, GRUEN = 0x1f9a3a, NEO = 0x7d5fa8;
+// 6. Gang: Primär 20/71, Getriebe 25/24, dazu Ritzel und Kettenrad
+const kette = (r, k) => Math.round(71 / 20 * 24 / 25 * k / r * 100) / 100;
+export const mit = ['xesd', 'xdekor', 'xfelgen', 'xlenker', 'xgriffe', 'xspiegel', 'xlicht', 'xblinker'];
+export const kategorien = [
+  { id: 'bsitz', name: 'Sitzbezug', ex: true },
+  { id: 'bhebel', name: 'Hebel', ex: true },
+  { id: 'bhand', name: 'Handschützer', ex: true },
+  { id: 'bspeich', name: 'Speichencover', ex: true },
+  { id: 'brast', name: 'Fußrasten', ex: true },
+  { id: 'bdeckel', name: 'Kupplungsdeckel', ex: true },
+  { id: 'bschlauch', name: 'Kühlerschläuche', ex: true },
+  { id: 'bkschutz', name: 'Kettenschutz', ex: true },
+];
+// Stehen schon in der Aerox-Liste und passen auch hier
+export const gemeinsam = new Set(`sa281171 sa281174 sa115551 sa281530 sa48033 xgr0 sa24014 sa32124 sa65777 sa31810 sa31813 sa19467 sa19470 xsp0 xspx sa295749 xkz`.split(' '));
+
+export const motor = {
+  zylinder: [
+    { id: 'bez0', brand: 'Minarelli', name: 'Serienzylinder 50 AM6', price: 0, ccm: 50, nm: 5.4, rpm: 8000, sport: .08, look: { col: 0x3a3c3f, guss: 1 }, info: 'Grauguss, wassergekühlt. Offen gut für knapp 6 PS.' },
+    { id: 'sa62080', brand: 'Stage6', name: 'Streetrace 50 Grauguss', price: 179, ccm: 50, nm: 5.9, rpm: 9600, sport: .35, look: { col: 0x35373a, guss: 1 }, info: 'Sportlicher Fuffziger für die Straße.' },
+    { id: 'sa78433', brand: 'Stage6', name: 'Sport Pro 50 MK2', price: 219, ccm: 50, nm: 6.5, rpm: 10600, sport: .5, look: { col: 0xc3c6c8 }, info: 'Alu-Fuffziger mit großen Kanälen.' },
+    { id: 'sa23480', brand: 'Malossi', name: 'MHR Replica 50', price: 336, ccm: 50, nm: 7.1, rpm: 11600, sport: .68, look: { col: 0xcfd2d4 }, info: 'Rennzylinder mit 50 ccm. Will Drehzahl.' },
+    { id: 'sa199305', brand: 'MotoForce Racing', name: '70 Grauguss', price: 62.61, ccm: 70, nm: 7.3, rpm: 8700, sport: .2, look: { col: 0x34363a, guss: 1 }, info: 'Der günstige Einstieg mit 70 ccm.' },
+    { id: 'sa66886', brand: 'Airsal', name: 'Sport 70 Grauguss', price: 96.64, ccm: 70, nm: 7.8, rpm: 9000, sport: .24, look: { col: 0x3b3d41, guss: 1 }, info: 'Robust und gutmütig, zieht früh.' },
+    { id: 'sa18056', brand: 'Airsal', name: 'Sport 70 Alu', price: 125.21, ccm: 70, nm: 8.7, rpm: 9800, sport: .34, look: { col: 0xb4b7ba }, info: 'Leichter Alu-Zylinder für jeden Tag.' },
+    { id: 'sa255518', brand: 'Stage6 R/T', name: '70', price: 399, ccm: 70, nm: 13, rpm: 13000, sport: .84, look: { col: 0xd5d8da }, info: 'Reiner Rennzylinder. Braucht 28er Vergaser und R/T-Auspuff.' },
+    { id: 'sa33199', brand: 'Airsal', name: 'Racing Tech 80', price: 160.5, ccm: 77, nm: 9.9, rpm: 9900, sport: .4, look: { col: 0xbcbfc2 }, info: 'Echte 77 ccm. Viel Drehmoment fürs Geld.' },
+    { id: 'sa18475', brand: 'Polini', name: 'Sport 80 Grauguss', price: 173.11, ccm: 77, nm: 9.3, rpm: 9000, sport: .27, look: { col: 0x3b3d41, guss: 1 }, info: 'Hält lange und zieht aus dem Keller.' },
+    { id: 'sa107619', brand: 'Airsal', name: 'Xtrem 80', price: 215.97, ccm: 77, nm: 11.2, rpm: 11300, sport: .58, look: { col: 0xc6c9cb }, info: 'Sportzylinder mit großen Kanälen.' },
+    { id: 'sa291390', brand: 'Voca Racing', name: 'Bestia 80 schwarz', price: 236.97, ccm: 77, nm: 11, rpm: 11000, sport: .54, look: { col: 0x26282b }, info: 'Schwarz beschichteter Alu-Zylinder.' },
+    { id: 'sa291393', brand: 'Voca Racing', name: 'Bestia 80 rot', price: 236.97, ccm: 77, nm: 11, rpm: 11000, sport: .54, look: { col: 0xa81812 }, info: 'Wie der schwarze Bestia, nur in Rot.' },
+    { id: 'sa70810', brand: 'Stage6', name: 'Streetrace 77', price: 249, ccm: 77, nm: 10.4, rpm: 10000, sport: .4, look: { col: 0xc0c3c5 }, info: 'Für die Straße abgestimmt, breites Band.' },
+    { id: 'sa67881', brand: 'Stage6', name: 'BigRacing 77', price: 279, ccm: 77, nm: 12.3, rpm: 11700, sport: .66, look: { col: 0xcdd0d2 }, info: 'Der Klassiker für schnelle AM6-Motoren.' },
+    { id: 'sa23422', brand: 'Malossi', name: 'MHR Replica 77', price: 315, ccm: 77, nm: 12.6, rpm: 12100, sport: .72, look: { col: 0xd2d5d7 }, info: 'Dreht hoch und verlangt gute Teile drumherum.' },
+  ],
+  kopf: [
+    { id: 'beh0', brand: 'Serie', name: 'Kopf aus dem Kit', price: 0, fit: F, comp: 1, cool: .02, tmg: 0, look: { col: 0x8f9396 }, info: 'Wassergekühlter Kopf, der zum Zylinder gehört.' },
+    { id: 'sa74731', brand: 'Naraku', name: 'Kopf 70', price: 18.49, fit: [70], comp: 1.015, cool: .03, tmg: -.05, look: { col: 0xb9bcbf }, info: 'Einfacher Kopf für 70 ccm.' },
+    { id: 'sa67885', brand: 'Stage6', name: 'Kopf 77 gefräst', price: 51, fit: [77], comp: 1.035, cool: .07, tmg: -.1, look: { col: 0xc4c7ca, cnc: 1 }, info: 'Gefräster Kopf für die 77er. Zündung etwas zurücknehmen.' },
+  ],
+  vergaser: [
+    { id: 'bev14', brand: 'Dellorto', name: 'PHVA 14 Serie', price: 0, d: 14, k: 1, look: { type: 'vm', col: 0x9a9da0 }, info: 'Reicht für 50 ccm.' },
+    { id: 'sa30512', brand: 'Dellorto', name: 'PHBG 19 DS', price: 97.48, d: 19, k: 1.02, look: { type: 'vm', col: 0xc4c7ca }, info: 'Der Standard auf Sport-Zylindern.' },
+    { id: 'sa57139', brand: 'Polini', name: 'CP 24', price: 134.45, d: 24, k: 1.025, look: { type: 'pwk', col: 0x2d2f32 }, info: 'Moderner Flachschieber, spricht sauber an.' },
+  ],
+  auspuff: [
+    { id: 'bea0', brand: 'Beta', name: 'Serienauspuff gedrosselt', price: 0, cap: 3.1, gain: 0, shift: .94, band: .5, look: { type: 'serie' }, info: 'Mit Drossel im Krümmer. Damit bleibt es bei gut 3 PS.' },
+    { id: 'sa309251', brand: 'Tecnigas', name: 'Quantum', price: 84.03, cap: 8.5, gain: .1, shift: .98, band: .36, look: { type: 'reso', mat: 'black', belly: .05, esd: { huelse: 'alu', logo: 'tecnigas', ring: .012 } }, info: 'Günstiger Sportauspuff für die Beta ab 2021.' },
+    { id: 'sa295218', brand: 'Tecnigas', name: 'Original Pro Enduro', price: 105, cap: 9.5, gain: .12, shift: .98, band: .33, look: { type: 'reso', mat: 'raw', belly: .05, esd: { huelse: SCHWARZ, logo: 'tecnigas', kappe: 'alu', ring: .012 } }, info: 'Robust, leise und gut im Gelände.' },
+    { id: 'sa78744', brand: 'Doppler', name: 'GP8.0', price: 139, cap: 12, gain: .16, shift: .99, band: .29, look: { type: 'reso', mat: 'raw', belly: .054, esd: { huelse: SCHWARZ, logo: 'dopplerHell' } }, info: 'Für 70 ccm auf der Straße.' },
+    { id: 'sa246847', brand: 'Giannelli', name: 'Enduro', price: 173, cap: 13, gain: .17, shift: .99, band: .28, look: { type: 'reso', mat: 'raw', belly: .055, esd: { huelse: 'alu', ring: .012 } }, info: 'Schöner Drehmomentverlauf.' },
+    { id: 'sa295329', brand: 'Tecnigas', name: 'E-Nox Evo 2', price: 185, cap: 14.5, gain: .19, shift: 1, band: .26, look: { type: 'reso', mat: 'steel', belly: .056, esd: { huelse: 'steel', logo: 'tecnigas', ring: .012 } }, info: 'Edelstahl, für 50 bis 80 ccm.' },
+    { id: 'sa298818', brand: 'Voca Racing', name: 'Cross Rookie', price: 205, cap: 14.5, gain: .19, shift: 1, band: .26, look: { type: 'reso', mat: 'raw', belly: .057, esd: { huelse: SCHWARZ, logo: 'voca' } }, info: 'Für 50 und 70 ccm, Beta ab 2021.' },
+    { id: 'sa81454', brand: 'Stage6', name: 'Streetrace High Mount orange', price: 209.24, cap: 16, gain: .2, shift: 1, band: .25, look: { type: 'reso', mat: 'raw', belly: .058, esd: { huelse: 0xe0670c, logo: 'stage6mk2' } }, info: 'Hoch verlegt, oranger Endtopf.' },
+    { id: 'sa246232', brand: 'Yasuni', name: 'Cross ML schwarz / blau', price: 238, cap: 17, gain: .21, shift: 1, band: .25, look: { type: 'reso', mat: 'raw', belly: .058, esd: { huelse: SCHWARZ, logo: 'yasuni', kappe: BLAU } }, info: 'Handgeschweißt, blaue Kappen.' },
+    { id: 'sa69827', brand: 'LeoVince', name: 'X-Fight Black Edition', price: 239, cap: 17, gain: .21, shift: 1, band: .25, look: { type: 'reso', mat: 'black', belly: .058, esd: { huelse: SCHWARZ, logo: 'tt', ring: .012 } }, info: 'Schwarz beschichtet.' },
+    { id: 'sa246181', brand: 'Yasuni', name: 'Cross ML Carbon', price: 244, cap: 17.5, gain: .22, shift: 1, band: .24, look: { type: 'reso', mat: 'raw', belly: .059, esd: { huelse: 'carbon', logo: 'yasuniSchild' } }, info: 'Der Cross ML mit Carbon-Endtopf.' },
+    { id: 'sa107575', brand: 'Stage6', name: 'Streetrace CNC rot / schwarz', price: 268, cap: 18, gain: .22, shift: 1.01, band: .24, look: { type: 'reso', mat: 'raw', belly: .06, esd: { huelse: SCHWARZ, logo: 'stage6mk2', kappe: 0xc01a12, form: 'cnc' } }, info: 'Endtopf mit gefrästen roten Kappen.' },
+    { id: 'sa298716', brand: 'Voca Racing', name: 'Rookie', price: 299, cap: 20, gain: .24, shift: 1.01, band: .23, look: { type: 'reso', mat: 'raw', belly: .062, esd: { huelse: 'carbon', logo: 'vocaCarbon' }, seg: 1 }, info: 'Handarbeit in Segmenten.' },
+    { id: 'sa295545', brand: 'Stage6 R/T', name: '70-80 schwarz', price: 442, cap: 32, gain: .28, shift: 1.02, band: .21, look: { type: 'reso', mat: 'steel', belly: .067, esd: { huelse: SCHWARZ, logo: 's6rtKlein', kappe: SCHWARZ, form: 'cnc' }, seg: 1 }, info: 'Rennauspuff für die schärfsten 70er und 77er.' },
+    { id: 'sa295548', brand: 'Stage6 R/T', name: '70-80 blau / schwarz', price: 442, cap: 32, gain: .28, shift: 1.02, band: .21, look: { type: 'reso', mat: 'steel', belly: .067, esd: { huelse: SCHWARZ, logo: 's6rtKlein', kappe: BLAU, form: 'cnc' }, seg: 1 }, info: 'Gleiche Leistung, blaue Kappen.' },
+  ],
+  filter: [
+    { id: 'bef0', brand: 'Beta', name: 'Airbox Serie', price: 0, flow: .94, jet: 1, look: { type: 'box' }, info: 'Leise Ansaugung unter der Sitzbank.' },
+    { id: 'sa294072', brand: 'Doppler', name: 'Double Layer', price: 8.9, flow: 1.02, jet: 1.05, look: { type: 'korb', col: 0xc4140e, spitz: 1 }, info: 'Offener Schaumfilter mit zwei Lagen.' },
+    { id: 'sa257681', brand: 'MotoForce Racing', name: 'Schaumfilter', price: 9.66, flow: 1.03, jet: 1.06, look: { type: 'korb', col: 0x26282b }, info: 'Großer offener Filter. Laut und durstig.' },
+  ],
+  stutzen: [
+    { id: 'bes0', brand: 'Minarelli', name: 'Membranblock Serie', price: 0, d: 15, look: { r: .0125 }, info: 'Stahlplättchen und enger Gummistutzen.' },
+    { id: 'sa283909', brand: 'Stage6', name: 'High Flow MK2 28 mm', price: 32.35, d: 23, look: { r: .017 }, info: 'Ansaugstutzen für größere Vergaser.' },
+    { id: 'sa25863', brand: 'Polini', name: 'Ansaugstutzen 360°', price: 52.94, d: 24, look: { r: .0175 }, info: 'Drehbar, der Vergaser steht immer gerade.' },
+    { id: 'sa36500', brand: 'Malossi', name: 'Ansaugstutzen 360°', price: 55.46, d: 25, look: { r: .018 }, info: 'Drehbar, für 24er und 28er Vergaser.' },
+    { id: 'sa37851', brand: 'Malossi', name: 'Membranblock VL17', price: 61.5, d: 27, look: { r: .0195, carbon: 1 }, info: 'Carbon-Plättchen öffnen schneller.' },
+    { id: 'sa54545', brand: 'Stage6', name: 'Membranblock VForce 3', price: 99, d: 30, look: { r: .021, carbon: 1 }, info: 'Doppelte Membranfläche für Rennmotoren.' },
+  ],
+  zuendung: [
+    { id: 'bei0', brand: 'Beta', name: 'CDI Serie mit Begrenzer', price: 0, max: 6700, gain: 1, tol: 0, look: { col: 0x6a6d70 }, info: 'Regelt oben ab.' },
+    { id: 'sa218958', brand: 'Beta', name: 'CDI offen ab 2018', price: 79.83, max: 11800, gain: 1, tol: .02, look: { col: 0x6a6d70 }, info: 'Anstecken, fertig: kein Begrenzer mehr.' },
+    { id: 'sa255998', brand: 'Malossi', name: 'Digitronic', price: 162.18, max: 15000, gain: 1.01, tol: .05, look: { col: 0xb3251c }, info: 'Offene CDI mit eigener Zündkurve bis 15.000 U/min.' },
+    { id: 'sa31475', brand: 'MVT', name: 'Premium mit Licht', price: 216, max: 14000, gain: 1.02, tol: .07, look: { col: 0x1f4fa8, inner: 1 }, info: 'Innenrotor mit Lichtspule, also straßentauglich.' },
+    { id: 'sa27925', brand: 'MVT', name: 'Digital Direct', price: 238, max: 15000, gain: 1.028, tol: .1, look: { col: 0x25272a, inner: 1 }, info: 'Leichter Rotor, hängt gierig am Gas.' },
+    { id: 'sa264491', brand: 'Stage6 R/T', name: 'MK2 programmierbar', price: 509.33, max: 16000, gain: 1.04, tol: .16, look: { col: 0xe0670c, inner: 1 }, info: 'Zündkurve frei einstellbar.' },
+  ],
+  kupplung: [
+    { id: 'bec0', brand: 'Minarelli', name: 'Serienkupplung', price: 0, cap: 7.6, look: { col: 0x7a5a34, korb: ALU }, info: 'Schleift, sobald ein größerer Zylinder drauf ist.' },
+    { id: 'sa284110', brand: 'MotoForce Racing', name: 'Kupplungsbeläge', price: 24, cap: 10.2, look: { col: 0x4a4338, korb: ALU }, info: 'Günstige Beläge mit stärkeren Federn.' },
+    { id: 'sa227232', brand: 'Top Performances', name: 'Kupplung TPR', price: 60.92, cap: 12.5, look: { col: 0x3d4a3c, korb: ALU }, info: 'Für Sport-Zylinder mit 70 und 77 ccm.' },
+    { id: 'sa230895', brand: 'KRM Pro Ride', name: 'Kupplung', price: 62.61, cap: 14, look: { col: 0x8a2a22, korb: ALU }, info: 'Greift später und fester.' },
+    { id: 'sa80725', brand: 'Stage6 R/T', name: 'Kupplung', price: 66.39, cap: 17, look: { col: 0x25272a, korb: 0xc9ccce }, info: 'Beläge und Federn für Rennzylinder.' },
+    { id: 'sa293898', brand: 'Stage6 R/T', name: 'Kupplung MK2 mit Öl', price: 80.63, cap: 21, look: { col: 0xe0670c, korb: 0xd5d8da }, info: 'Hält auch den R/T-Siebziger im Zaum.' },
+  ],
+  getriebe: [
+    { id: 'beg0', brand: 'Beta', name: 'Kettensatz Serie 11/51', price: 0, i: kette(11, 51), u: 1.99, look: { col: 0x6f7275 }, info: 'Kurz übersetzt, guter Antritt, früh Schluss.' },
+    { id: 'sa226686', brand: 'Stage6', name: 'Kettensatz 13/53 schwarz', price: 63.53, i: kette(13, 53), u: 1.99, look: { col: SCHWARZ, gold: 1 }, info: 'Ein Achtel länger, Kettenrad aus Alu.' },
+    { id: 'sa226668', brand: 'Stage6', name: 'Kettensatz 13/53 rot', price: 70.67, i: kette(13, 53), u: 1.99, look: { col: RED, gold: 1 }, info: 'Ein Achtel länger, rotes Kettenrad.' },
+    { id: 'sa250598', brand: 'Stage6', name: 'Kettensatz 13/53 grün', price: 77.39, i: kette(13, 53), u: 1.99, look: { col: GRUEN, gold: 1 }, info: 'Ein Achtel länger, grünes Kettenrad.' },
+    { id: 'sa226683', brand: 'Stage6', name: 'Kettensatz 14/53 schwarz', price: 79.5, i: kette(14, 53), u: 1.99, look: { col: SCHWARZ, gold: 1 }, info: 'Gut ein Fünftel länger. Ab 70 ccm sinnvoll.' },
+    { id: 'sa226665', brand: 'Stage6', name: 'Kettensatz 14/53 rot', price: 71.51, i: kette(14, 53), u: 1.99, look: { col: RED, gold: 1 }, info: 'Gut ein Fünftel länger, rotes Kettenrad.' },
+  ],
+};
+export const optik = {
+  lack: [
+    { id: 'bel0', name: 'Beta Rot', col: 0xf03810, price: 0, metal: 0, swatch: 1 },
+    { id: 'bel1', name: 'Schwarz (Sport)', col: 0x1b1c1f, price: 0, metal: 0, swatch: 1 },
+    { id: 'bel2', name: 'Anthrazit (X Edition)', col: 0x4c5053, price: 0, metal: 1, swatch: 1 },
+    { id: 'sa109343', brand: 'Polisport', name: 'Plastiksatz schwarz', col: 0x151617, price: 81.51, metal: 0, swatch: 1 },
+    { id: 'sa109333', brand: 'Polisport', name: 'Plastiksatz Nardo-Grau', col: 0x85898b, price: 107, metal: 0, swatch: 1 },
+  ],
+  xdekor: [
+    { id: 'bed0', name: 'Dekor Serie', price: 0, look: { typ: 'serie' } },
+    { id: 'bedx', name: 'Ohne Dekor', price: 0, look: { typ: 'none' } },
+    { id: 'sa280802', brand: 'Stage6', name: 'Dekor-Kit blau', price: 129.41, look: { typ: 's6', a: '#1c57d6' } },
+    { id: 'sa280820', brand: 'Stage6', name: 'Dekor-Kit gelb', price: 129.41, look: { typ: 's6', a: '#f2d600' } },
+    { id: 'sa280817', brand: 'Stage6', name: 'Dekor-Kit weiß', price: 129.41, look: { typ: 's6', a: '#eef0f0' } },
+    { id: 'sa280811', brand: 'Stage6', name: 'Dekor-Kit pink', price: 100, look: { typ: 's6', a: '#ef3fa0' } },
+    { id: 'sa280808', brand: 'Stage6', name: 'Dekor-Kit orange', price: 154, look: { typ: 's6', a: '#f0680e' } },
+    { id: 'sa280799', brand: 'Stage6', name: 'Dekor-Kit schwarz', price: 154, look: { typ: 's6', a: '#4a4e52' } },
+  ],
+  xfelgen: [
+    { id: 'bew0', name: 'Enduro: Speichenräder 21 / 18 Zoll', price: 0, look: { rim: 0x151617 } },
+    { id: 'bew1', name: 'Motard: Gussräder 17 Zoll', price: 0, look: { rim: 0x151617, guss: 1 } },
+  ],
+  xlenker: [
+    { id: 'beb0', name: 'Stahllenker Serie', price: 0 },
+    { id: 'sa297894', brand: 'STR8', name: 'MX-Lenker Alu', price: 21, bar: { col: ALU, strebe: 1, logo: 'STR8' } },
+    { id: 'sa297885', brand: 'STR8', name: 'MX-Lenker rot', price: 17.65, bar: { col: RED, strebe: 1, logo: 'STR8' } },
+    { id: 'sa107595', brand: 'Stage6', name: 'Fatbar schwarz', price: 22.27, bar: { col: SCHWARZ, fat: 1, logo: 'STAGE6' } },
+    { id: 'sa298617', brand: 'Stage6', name: 'Fatbar 28 mm rot', price: 51.26, bar: { col: RED, fat: 1, logo: 'STAGE6' } },
+    { id: 'sa298602', brand: 'Stage6', name: 'Fatbar 28 mm blau', price: 51.26, bar: { col: BLAU, fat: 1, logo: 'STAGE6' } },
+    { id: 'sa298605', brand: 'Stage6', name: 'Fatbar 28 mm gelb', price: 51.26, bar: { col: GELB, fat: 1, logo: 'STAGE6' } },
+    { id: 'sa298608', brand: 'Stage6', name: 'Fatbar 28 mm grün', price: 51.26, bar: { col: GRUEN, fat: 1, logo: 'STAGE6' } },
+    { id: 'sa298611', brand: 'Stage6', name: 'Fatbar 28 mm orange', price: 51.26, bar: { col: ORANGE, fat: 1, logo: 'STAGE6' } },
+    { id: 'sa298614', brand: 'Stage6', name: 'Fatbar 28 mm lila', price: 51.26, bar: { col: 0x6a2bb0, fat: 1, logo: 'STAGE6' } },
+    { id: 'sa298866', brand: 'Neken', name: 'Radical 85 High', price: 82, bar: { col: 0x3a3d40, fat: 1, hoch: .025, logo: 'NEKEN' } },
+  ],
+  xlicht: [
+    { id: 'bej0', name: 'Lichtmaske Serie', price: 0 },
+    { id: 'sa283288', brand: 'STR8', name: 'Lichtmaske schwarz', price: 15, look: { col: 0x17181a } },
+    { id: 'sa283273', brand: 'STR8', name: 'Lichtmaske weiß', price: 17, look: { col: 0xeceeee } },
+    { id: 'sa254993', name: 'Lichtmaske blau', price: 19.5, look: { col: 0x1c57d6 } },
+    { id: 'sa80132', name: 'Motocross-Maske ohne Licht schwarz', price: 14, look: { col: 0x17181a, cross: 1 } },
+    { id: 'sa80134', name: 'Motocross-Maske ohne Licht weiß', price: 15, look: { col: 0xeceeee, cross: 1 } },
+  ],
+  xblinker: [{ id: 'bek0', name: 'Blinker Serie', price: 0 }, { id: 'bekx', name: 'Ohne Blinker', price: 0, look: 'none' }],
+  bsitz: [
+    { id: 'beq0', name: 'Sitzbank Serie', price: 0, look: { col: '#1b1c1e' }, fix: 1 },
+    { id: 'sa280835', brand: 'Stage6', name: 'Sitzbezug rot / schwarz', price: 60.5, look: { col: '#1b1c1e', seite: '#c4140e', logo: 'STAGE6' }, fix: 1 },
+    { id: 'sa280949', brand: 'Stage6', name: 'Full Covering rot', price: 59.66, look: { col: '#b3150f', seite: '#b3150f', logo: 'STAGE6' }, fix: 1 },
+  ],
+  bhebel: [
+    { id: 'beh1', name: 'Hebel Serie', price: 0, look: { col: 0xc9ccce, solid: 1 }, fix: 1 },
+    { id: 'sa81156', brand: 'Doppler', name: 'CNC-Hebel rot', price: 54, look: { col: RED, screw: SCHWARZ } },
+    { id: 'sa81155', brand: 'Doppler', name: 'CNC-Hebel schwarz', price: 48.74, look: { col: SCHWARZ, screw: RED } },
+  ],
+  bhand: [
+    { id: 'ben0', name: 'Ohne Handschützer', price: 0 },
+    { id: 'sa308259', brand: 'Polisport', name: 'Bullit rot', price: 21.85, look: { col: 0xd5200e } },
+    { id: 'sa109691', brand: 'Polisport', name: 'Hammer schwarz', price: 11.76, look: { col: 0x1a1b1d } },
+  ],
+  bspeich: [
+    { id: 'bes1', name: 'Speichen schwarz', price: 0 },
+    { id: 'sa65860', name: 'Speichencover weiß', price: 14.29, look: 0xf0f0ea },
+    { id: 'sa65862', name: 'Speichencover blau', price: 15.55, look: 0x1c57d6 },
+    { id: 'sa65866', name: 'Speichencover gelb', price: 20.59, look: 0xf2d600 },
+  ],
+  brast: [
+    { id: 'bep0', name: 'Fußrasten Serie', price: 0 },
+    { id: 'sa295455', brand: 'STR8', name: 'MX Evo Alu', price: 52.94, look: ALU },
+    { id: 'sa282529', brand: 'STR8', name: 'MX Evo blau', price: 50, look: BLAU },
+    { id: 'sa295458', brand: 'STR8', name: 'MX Evo Neochrome', price: 55.04, look: NEO, fix: 1 },
+  ],
+  bdeckel: [
+    { id: 'beu0', name: 'Kupplungsdeckel Serie', price: 0 },
+    { id: 'sa299475', brand: 'Voca Racing', name: 'Deckel rot', price: 42.86, look: RED },
+    { id: 'sa299478', brand: 'Voca Racing', name: 'Deckel Neochrome', price: 50.42, look: NEO, fix: 1 },
+  ],
+  bschlauch: [{ id: 'bew2', name: 'Kühlerschläuche Serie', price: 0 }, { id: 'sa245614', brand: 'Stage6 R/T', name: 'Kühlerschläuche rot', price: 27.73, look: 0xc4140e }],
+  bkschutz: [{ id: 'bex0', name: 'Kettenschutz Serie', price: 0 }, { id: 'sa293073', brand: 'STR8', name: 'Kettenschutz Alu', price: 46.22, look: ALU }],
+};
+export const FRISCH = {
+  build: { zylinder: 'bez0', kopf: 'beh0', vergaser: 'bev14', auspuff: 'bea0', filter: 'bef0', stutzen: 'bes0', zuendung: 'bei0', kupplung: 'bec0', getriebe: 'beg0' },
+  optik: { lack: 'bel0' }, anbau: ['xkz', 'xspx'], tune: { jet: 58, timing: 1.8 },
+};

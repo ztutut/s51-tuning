@@ -4,7 +4,7 @@ import { V, mesh, group, loft, canvasTex } from './geo.js';
 
 const ARM = [.29, .27], BEIN = [.43, .43], RUMPF = .47, UP = V(0, 1);
 // Sitzpunkt [x, y über der Bank] und Fuß [x, y, z] je Fahrzeug
-const HALTUNG = { s51: { sitz: .1, fuss: [.47, .285, .225] }, schwalbe: { sitz: .12, fuss: [.62, .36, .2] }, aerox: { sitz: .3, fuss: [.74, .47, .17] }, zip: { sitz: .26, fuss: [.7, .33, .13] }, sfera: { sitz: .3, fuss: [.76, .345, .13] }, vespa: { sitz: .3, fuss: [.7, .345, .13] } };
+const HALTUNG = { s51: { sitz: .1, fuss: [.47, .285, .225] }, schwalbe: { sitz: .12, fuss: [.62, .36, .2] }, aerox: { sitz: .3, fuss: [.74, .47, .17] }, zip: { sitz: .26, fuss: [.7, .33, .13] }, sfera: { sitz: .3, fuss: [.76, .345, .13] }, vespa: { sitz: .3, fuss: [.7, .345, .13] }, beta: { sitz: .32, fuss: [.45, .29, .16] } };
 
 export class Fahrer {
   constructor() {

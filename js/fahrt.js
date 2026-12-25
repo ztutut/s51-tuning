@@ -1,7 +1,6 @@
 // Fahrphysik: Antrieb aus dem Motormodell, Schaltung, freies Lenken über die Schräglage, Anstoßen, Wheelie als Drehung um die Hinterachse. Ohne Darstellung.
 import { measured } from './engine.js';
 
-export const STUFEN = [2.6, 1.7, 1.25, 1]; // shortcut: Gangstufen relativ zum 4. Gang sind genähert, bei Vorlage des Werkstatthandbuchs ersetzen
 const SPREIZ = 2.6, M = 150, G = 9.81, J = 135; // Vario-Spreizung, Masse mit Fahrer (kg), Trägheit um den Aufstandspunkt (kg m²)
 const X = .64, X_ZURUECK = .53, H = .67;       // Schwerpunkt: Abstand vor dem Hinterrad (normal, Fahrer zurückgelehnt) und Höhe (m)
 export const BREITE = 3, RAND = 5.4;           // halbe Fahrbahn, Ende des Grünstreifens
@@ -20,7 +19,7 @@ export function zugkraft(e, f) {
     const rpm = f.v < v0 ? regel * (.72 + .28 * f.v / v0) : Math.max(regel, f.v / vAt(1000) * 1000);
     return [rpm > e.limit ? 0 : kraft(rpm, klemm(vAt(rpm) / Math.max(f.v, .1), 1, SPREIZ)), rpm];
   }
-  const i = STUFEN[f.gang], rad = f.v / vAt(1000) * 1000 * i;
+  const i = e.stufen[f.gang], rad = f.v / vAt(1000) * 1000 * i;
   const rpm = Math.max(rad, f.hand && f.gang && f.zug <= 0 ? 2000 : e.rp * (f.zug > 0 ? .95 : .66)); // Kupplung schleift beim Anfahren, beim Hochziehen schnalzt sie auf Drehmoment. Von Hand im zu hohen Gang quält er sich aus dem Drehzahlkeller
   return [rad > e.limit ? 0 : kraft(Math.min(rpm, e.limit), i), rpm];
 }
@@ -45,21 +44,21 @@ export function schritt(e, f, ein, boden, dt) {
   // Antrieb und Bremsen
   const [kraft, rpm] = zugkraft(e, f); f.pause = Math.max(0, f.pause - dt);
   let hinten = 0;
-  if (f.pause <= 0) hinten = kraft * f.gas - (1 - f.gas) * (f.aus ? 110 : 38 * (e.p.vario ? 1.3 : STUFEN[f.gang])) * Math.min(1, f.v / 2);
+  if (f.pause <= 0) hinten = kraft * f.gas - (1 - f.gas) * (f.aus ? 110 : 38 * (e.p.vario ? 1.3 : e.stufen[f.gang])) * Math.min(1, f.v / 2);
   if (ein.bremse) hinten -= 420 * Math.min(1, f.v * 2);
   hinten = klemm(hinten, -500, .9 * M * G);
   const vorn = ein.bremse && !oben ? 480 * Math.min(1, f.v * 2) : 0, wind = .21 * f.v * f.v + 22 * Math.min(1, f.v * 2) + boden.roll * Math.min(1, f.v);
   f.v = Math.max(0, f.v + (hinten - vorn - wind) / M * dt);
-  const soll = f.aus ? 0 : f.v < .5 && f.gas < .05 ? 1500 : f.gas < .05 ? Math.max(1500, e.p.vario ? Math.min(rpm, 1500 + f.v * 260) : f.v / (e.kmh(1000) / 3600) * STUFEN[f.gang]) : 1500 + (rpm - 1500) * Math.min(1, f.gas * 1.5);
+  const soll = f.aus ? 0 : f.v < .5 && f.gas < .05 ? 1500 : f.gas < .05 ? Math.max(1500, e.p.vario ? Math.min(rpm, 1500 + f.v * 260) : f.v / (e.kmh(1000) / 3600) * e.stufen[f.gang]) : 1500 + (rpm - 1500) * Math.min(1, f.gas * 1.5);
   f.rpm += (Math.min(soll, e.limit) - f.rpm) * Math.min(1, dt * 16);
 
   // Schaltung; die Automatik lässt im Wheelie den Gang bis kurz vor dem Drehzahlende drin
   if (!e.p.vario && f.pause <= 0) {
-    const rad = f.v / (e.kmh(1000) / 3600) * STUFEN[f.gang], hoch = Math.min(e.limit * .97, e.i.max, e.rp * (oben ? 1.2 : 1.07));
-    const tiefer = f.gang ? rad / STUFEN[f.gang] * STUFEN[f.gang - 1] : 0; // Drehzahl einen Gang tiefer
-    f.rat = rad > hoch && f.gang < 3 && f.gas > .5 ? 1 : f.gang && tiefer < e.rp * .88 ? -1 : 0;
+    const rad = f.v / (e.kmh(1000) / 3600) * e.stufen[f.gang], hoch = Math.min(e.limit * .97, e.i.max, e.rp * (oben ? 1.2 : 1.07));
+    const tiefer = f.gang ? rad / e.stufen[f.gang] * e.stufen[f.gang - 1] : 0; // Drehzahl einen Gang tiefer
+    f.rat = rad > hoch && f.gang < e.stufen.length - 1 && f.gas > .5 ? 1 : f.gang && tiefer < e.rp * .88 ? -1 : 0;
     const w = f.hand ? Math.sign(f.wunsch) : f.rat; f.wunsch -= Math.sign(f.wunsch);
-    if (w > 0 && f.gang < 3) { f.gang++; f.pause = .16; }
+    if (w > 0 && f.gang < e.stufen.length - 1) { f.gang++; f.pause = .16; }
     else if (w < 0 && f.gang) { if (tiefer > e.limit * 1.03) { ev = 'zuviel'; f.wunsch = 0; } else { f.gang--; f.pause = .1; } }
   }
 
