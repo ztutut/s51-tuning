@@ -19,9 +19,9 @@ export function environment(renderer) {
 export class Workshop {
   constructor(scene) {
     const r = this.root = group(); scene.add(r);
-    this.room(r); this.furniture(r); this.buildLift(r); this.buildDyno(r); this.lights(scene);
-    const moving = [this.deck, ...this.arms, this.drum, this.fan, this.straps];
-    bake(r, moving); for (const m of [this.deck, this.drum, this.fan, this.straps]) bake(m);
+    this.moebel = []; this.room(r); this.furniture(r); this.buildLift(r); this.buildDyno(r); this.lights(scene);
+    const eigen = [this.deck, this.drum, this.fan, this.klemme, this.straps, ...this.moebel.map(m => m[0])];
+    bake(r, [...eigen, ...this.arms]); for (const m of eigen) bake(m);
     this.liftH = 0;
     this.setLift(0);
   }
@@ -94,7 +94,7 @@ export class Workshop {
     for (const s of [-1, 1]) B.add(rod([.95 + s * .012, 1.78, wz + .035], [.95 + s * .04, 1.6, wz + .035], .009, red)); B.add(box(.04, .06, .015, M.steel, [.95, 1.81, wz + .035]));
     const ring = (x, y, q) => mesh(new THREE.TorusGeometry(q, .006, 6, 28), M.steel, [x, y, wz + .035]); B.add(ring(-.75, 1.42, .06), ring(-.55, 1.42, .075));
     B.add(box(.5, .05, .1, steel, [.45, 1.36, wz + .06])); for (let i = 0; i < 8; i++) B.add(rod([.24 + i * .06, 1.385, wz + .06], [.24 + i * .06, 1.42, wz + .06], .012 + i * .001, M.chrome, .012 + i * .001, 12));
-    r.add(B);
+    r.add(B); this.moebel.push([B, .05, -2.5, 1.35, .5]);
     // Teilelager: Regal mit Kartons, Zylindern, Reifen
     const R = group(), cols = ['#b98a55', '#a87945', '#c79c66']; const card = cols.map(c => std(c, 0, .9));
     for (const x of [-4.35, -2.35]) for (const z of [-2.82, -2.42]) R.add(box(.04, 2.1, .04, blue, [x, 1.05, z], null, .003));
@@ -103,10 +103,10 @@ export class Workshop {
     for (const y of [.195, .735, 1.275]) for (let x = -4.25; x < -2.65;) { const w = .2 + rnd() * .2, h = .16 + rnd() * .22, d = .3; const b = mesh(new THREE.BoxGeometry(w, h, d), card[rnd() * 3 | 0], [x + w / 2, y + h / 2, -2.6 + rnd() * .04]); R.add(b);
       const t = lab[rnd() * 5 | 0]; const tm = std(0xffffff, 0, .7, { map: canvasTex(128, 64, (c) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#16181a'; c.font = '700 46px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.fillText(t, 64, 48); }) }); R.add(mesh(new THREE.PlaneGeometry(.11, .055), tm, [x + w / 2, y + h * .6, b.position.z + d / 2 + .002])); x += w + .03; }
     for (let i = 0; i < 6; i++) { const t = mesh(new THREE.TorusGeometry(.235, .037, 12, 48), M.rubber, [-4.1 + i * .1, 2.09, -2.6], [0, Math.PI / 2 + .06, 0]); R.add(t); }
-    r.add(R);
+    r.add(R); this.moebel.push([R, -3.35, -2.6, 1.15, .4]);
     // Werkzeugwagen, Kompressor, Reifenstapel, Hocker
     const T = group(box(.62, .72, .42, red, [0, .5, 0], null, .014), box(.64, .03, .44, M.black, [0, .875, 0])); for (let i = 0; i < 5; i++) T.add(box(.56, .11, .02, red, [0, .22 + i * .132, .215]), box(.4, .013, .02, M.chrome, [0, .25 + i * .132, .23])); for (const x of [-.24, .24]) for (const z of [-.15, .15]) T.add(rod([x - .015, .06, z], [x + .015, .06, z], .06, M.rubber, .06, 20));
-    T.add(rod([-.2, .9, .05], [.12, .9, .1], .009, M.chrome), rod([-.1, .91, -.08], [-.1, .98, -.08], .03, std(0x1f5fd0, .1, .4)), box(.16, .03, .1, M.steel, [.16, .905, -.08])); T.position.set(1.85, 0, -1.55); T.rotation.y = -.35; r.add(T);
+    T.add(rod([-.2, .9, .05], [.12, .9, .1], .009, M.chrome), rod([-.1, .91, -.08], [-.1, .98, -.08], .03, std(0x1f5fd0, .1, .4)), box(.16, .03, .1, M.steel, [.16, .905, -.08])); T.position.set(1.85, 0, -1.55); T.rotation.y = -.35; r.add(T); this.moebel.push([T, 1.85, -1.55, .5, .5]);
     const K = group(rod([-.35, .32, 0], [.35, .32, 0], .17, blue, .17, 32), box(.3, .2, .2, M.black, [-.05, .6, 0], null, .03), rod([.18, .5, -.08], [.18, .5, .08], .12, M.black, .12, 24), rod([-.25, .1, -.14], [-.25, .1, .14], .1, M.rubber, .1, 24)); K.position.set(3.25, 0, -2.3); r.add(K);
     for (let i = 0; i < 4; i++) r.add(mesh(new THREE.TorusGeometry(.235, .042, 12, 48), M.rubber, [3.3 + (i % 2) * .015, .045 + i * .082, -.9], [Math.PI / 2, 0, 0]));
     const S = group(rod([0, .46, 0], [0, .51, 0], .17, M.rubber, .165, 32)); for (let i = 0; i < 3; i++) { const a = i * 2.094; S.add(rod([Math.cos(a) * .08, .46, Math.sin(a) * .08], [Math.cos(a) * .2, 0, Math.sin(a) * .2], .012, M.chrome)); } S.position.set(2.7, 0, .6); r.add(S);
@@ -119,6 +119,11 @@ export class Workshop {
     for (let i = 0; i < 16; i++) this.deck.add(box(.015, .004, .46, M.steel, [-.45 + i * .132, .027, 0], null, 0));
     this.arms = [-1, 1].flatMap(z => [-1, 1].map(d => { const a = box(1.3, .05, .03, y, [.55, 0, z * (.2 + (d > 0 ? .035 : 0))]); a.userData.d = d; g.add(a); return a; }));
     this.cyl = group(); g.add(this.deck, this.cyl); g.position.x = LIFT_X - .55; r.add(g);
+  }
+  // Blendet Möbel aus, die zwischen Kamera c und Blickziel t stehen; Eintrag = [Gruppe, Mitte x, z, halbe Breite, Tiefe]
+  frei(c, t) {
+    const quer = (von, bis, m, h) => { const d = bis - von || 1e-6; return [(m - h - von) / d, (m + h - von) / d].sort((a, b) => a - b); };
+    for (const [o, x, z, b, l] of this.moebel) { const [a0, a1] = quer(c.x, t.x, x, b), [b0, b1] = quer(c.z, t.z, z, l); o.visible = Math.max(a0, b0, 0) > Math.min(a1, b1, 1); }
   }
   setLift(h) {
     this.liftH = h; const top = .1 + h, mid = (top + .02) / 2, ang = Math.asin(Math.min(.98, (top - .07) / 1.3));
@@ -139,17 +144,23 @@ export class Workshop {
     this.drum.add(body); for (const z of [-.25, .25]) { this.drum.add(rod([0, 0, z - .006], [0, 0, z + .006], R, dark, R, 48)); for (let i = 0; i < 5; i++) { const a = i * 1.2566; this.drum.add(rod([Math.cos(a) * .15, Math.sin(a) * .15, z - .008], [Math.cos(a) * .15, Math.sin(a) * .15, z + .008], .045, M.steel, .045, 20)); } }
     this.drum.add(rod([0, 0, -.42], [0, 0, .42], .03, M.steel)); this.drum.position.set(0, this.dynoY - R, 0); g.add(this.drum); this.drumR = R;
     g.add(box(.012, .02, .8, red, [-.415, H, 0]), box(.012, .02, .8, red, [.275, H, 0]));
-    // Radklemme vorn und Spanngurte
-    for (const z of [-1, 1]) g.add(box(.42, .16, .025, red, [1.21, H + .08, z * .07]), box(.03, .32, .025, red, [1.4, H + .16, z * .07]));
-    this.straps = group(); for (const z of [-1, 1]) { this.straps.add(rod([.99, H + .72, z * .1], [1.25, H, z * .39], .009, std(0xe07b00, 0, .8)), rod([.125, H + .62, z * .13], [.45, H, z * .39], .009, std(0xe07b00, 0, .8))); } g.add(this.straps);
+    // Radklemme vorn und Spanngurte, spann() stellt beides auf das Fahrzeug ein
+    this.klemme = group(); for (const z of [-1, 1]) this.klemme.add(box(.42, .16, .025, red, [0, H + .08, z * .08]), box(.03, .32, .025, red, [.19, H + .16, z * .08]));
+    this.straps = group(); this.gurtM = std(0xe07b00, 0, .8); g.add(this.klemme, this.straps);
     // Gebläse vor dem Motor
     const F = group(mesh(new THREE.CylinderGeometry(.24, .24, .12, 40, 1, true), std(0xb5170f, .3, .4, { side: THREE.DoubleSide }), [0, .3, 0], [0, 0, Math.PI / 2]), rod([-.03, .3, 0], [.05, .3, 0], .05, dark), rod([.03, .07, 0], [.03, .53, 0], .012, dark), box(.2, .06, .36, dark, [0, .03, 0])); this.fan = group(); for (let i = 0; i < 5; i++) { const b = box(.01, .17, .08, M.steel, [0, .11, 0], [0, .5, 0]); this.fan.add(group(b)); this.fan.children[i].rotation.x = i * 1.2566; } this.fan.position.set(-.06, .3, 0); for (let i = 1; i < 5; i++) F.add(mesh(new THREE.TorusGeometry(i * .055, .003, 6, 40), M.chrome, [-.075, .3, 0], [0, Math.PI / 2, 0])); F.add(this.fan); F.position.set(1.25, 0, .98); F.rotation.y = .65; g.add(F);
     // Messpult
     const C = group(box(.5, .92, .4, dark, [0, .46, 0], null, .015), box(.5, .05, .42, red, [0, .9, 0]), rod([0, .92, -.08], [0, 1.05, -.08], .03, dark), box(.66, .42, .04, M.black, [0, 1.25, -.06], [-.12, 0, 0], .014));
     this.screenCanvas = document.createElement('canvas'); this.screenCanvas.width = 512; this.screenCanvas.height = 320;
     this.screenTex = new THREE.CanvasTexture(this.screenCanvas); this.screenTex.colorSpace = THREE.SRGBColorSpace;
-    const sc = mesh(new THREE.PlaneGeometry(.62, .38), new THREE.MeshBasicMaterial({ map: this.screenTex, toneMapped: false }), [0, 1.252, -.036], [-.12, 0, 0]); sc.castShadow = false; C.add(sc, box(.36, .02, .14, M.plastic, [0, .935, .1], [.1, 0, 0])); C.position.set(.72, 0, -1.15); C.rotation.y = .1; g.add(C);
+    const sc = mesh(new THREE.PlaneGeometry(.62, .38), new THREE.MeshBasicMaterial({ map: this.screenTex, toneMapped: false }), [0, 1.252, -.036], [-.12, 0, 0]); sc.castShadow = false; C.add(sc, box(.36, .02, .14, M.plastic, [0, .935, .1], [.1, 0, 0])); C.position.set(.72, 0, -1.15); C.rotation.y = .1; g.add(C); this.moebel.push([C, DYNO_X + .72, -1.15, .6, .5]);
     g.position.x = DYNO_X; r.add(g); this.screen(null, 0, 0);
+  }
+  // Klemme ans Vorderrad, Gurte von den Griffen zum Rand der Bühne
+  spann(b) {
+    const x = this.klemme.position.x = b.slots.vr.position.x, y = this.dynoY;
+    for (const o of this.straps.children) o.geometry.dispose(); this.straps.clear();
+    for (const s of [-1, 1]) { const g = b.root.worldToLocal(b.body.localToWorld(b.griff[s].clone())), band = rod([g.x, g.y + y, g.z], [x - .12, y - .02, s * .39], .013, this.gurtM); band.scale.z = .2; this.straps.add(band, mesh(new THREE.TorusGeometry(.021, .005, 8, 24), this.gurtM, [g.x, g.y + y, g.z])); }
   }
   screen(pts, ps, rpm) {
     const c = this.screenCanvas.getContext('2d'); c.fillStyle = '#f3f5f6'; c.fillRect(0, 0, 512, 320); c.strokeStyle = '#cfd4d7'; c.lineWidth = 2; for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(20, 90 + i * 44); c.lineTo(492, 90 + i * 44); c.stroke(); }
