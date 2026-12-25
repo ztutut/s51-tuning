@@ -58,15 +58,13 @@
   <label for="nname"><b>Dein Name</b></label><input id="nname" type="text" maxlength="14" autocomplete="off" placeholder="Name">
   <ul id="nleute"></ul>
   <p id="nstand" role="status"></p>
-  <div id="nraum" hidden><label for="nraumname"><b>Raum</b></label><p>Denkt euch zusammen ein Wort aus. Wer das gleiche Wort eingibt, fährt mit. Auf dieser Seite klappt das nur für angemeldete Leute, die zu diesem Spiel eingeladen sind.</p><div class="zeile"><input id="nraumname" type="text" maxlength="20" autocomplete="off" autocapitalize="none" placeholder="z. B. zweitakt"><button class="main" id="nrein">Beitreten</button></div></div>
-  <div id="ndirekt" hidden>
-    <h3>Du eröffnest die Runde</h3><p>1. Einladung erstellen und deinem Freund schicken, zum Beispiel per WhatsApp. Jeder Freund braucht eine eigene.</p><button class="main" id="nein">Einladung erstellen</button>
-    <p>2. Er schickt dir eine Antwort zurück. Die hier einfügen:</p><textarea id="nantwort" rows="2" spellcheck="false" aria-label="Antwort deines Freundes"></textarea><button class="main" id="nverb">Verbinden</button>
-    <h3>Du wurdest eingeladen</h3><p>Einladung hier einfügen, dann die Antwort zurückschicken:</p><textarea id="neinl" rows="2" spellcheck="false" aria-label="Einladung deines Freundes"></textarea><button class="main" id="nannehmen">Antwort erstellen</button>
-    <div id="ncode" hidden><label for="ntext"><b id="nwas"></b></label><textarea id="ntext" rows="3" readonly></textarea><div class="zeile"><button class="main" id="nkopie">Kopieren</button><button class="sec" id="nteilen">Teilen</button></div></div>
-    <p class="mute">Lasst das Spiel offen, bis ihr verbunden seid. Ihr verbindet euch direkt miteinander, dabei sehen eure Geräte gegenseitig ihre Internetadresse. Schickt Codes nur Leuten, die ihr kennt.</p>
+  <div id="nwahl" hidden>
+    <button class="main" id="nauf">Raum erstellen</button>
+    <label for="nein"><b>Oder einem Raum beitreten</b></label><div class="zeile"><input id="nein" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Raum-Code"><button class="main" id="nrein">Beitreten</button></div>
   </div>
-  <button class="sec" id="nende" hidden>Verbindung trennen</button>
+  <div id="nraum" hidden><b>Raum-Code</b><output id="ncode"></output><div class="zeile"><button class="main" id="nteilen">Code teilen</button><button class="sec" id="nkopie">Kopieren</button></div></div>
+  <p class="mute" id="nhinweis" hidden>Schick den Code nur Leuten, die du kennst: Eure Geräte sehen gegenseitig ihre Internetadresse. Zum Zusammenbringen wird der Dienst PeerJS benutzt.</p>
+  <button class="sec" id="nende" hidden>Raum verlassen</button>
 </div></dialog>
 <dialog id="goals" aria-labelledby="gh"><div id="goalList"></div></dialog>
 <div id="toast" role="status"></div>

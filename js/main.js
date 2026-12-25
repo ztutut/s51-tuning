@@ -11,7 +11,7 @@ import { STRASSEN, kreuzung, weiter } from './wege.js';
 import { Fahrer } from './fahrer.js';
 import { start, schritt, balance, KIPP, RAND } from './fahrt.js';
 import { Workshop, environment, LIFT_X, DYNO_X } from './workshop.js';
-import { Netz, packe, pruefName } from './netz.js';
+import { Netz, packe, pruefName, pruefCode, neuerCode } from './netz.js';
 import { Mitfahrer } from './mitfahrer.js';
 import * as snd from './audio.js';
 import * as thumbs from './thumbs.js';
@@ -620,9 +620,9 @@ $('wenden').addEventListener('click', () => { if (!F || F.auf.nach || F.v > 2) r
 const mit = new Map(); let ich = ''; try { ich = localStorage.getItem('s51-name') || ''; } catch { /* privater Modus */ }
 const netz = new Netz({
   ich: () => ({ name: pruefName(ich), kleid: { bike: S.bike, build: S.build, optik: S.optik, anbau: S.anbau, farbe: S.farbe, text: S.text }, stand: F ? packe(F) : null }),
-  neu: (p, weg) => { if (p && weg) { mit.get(p.id)?.weg(); mit.delete(p.id); toast(`${p.name} ist weg`); } else if (p && !p.gruss && p.kleid) { p.gruss = true; toast(`${p.name} fährt mit`); } leute(); },
+  neu: (p, weg, grund) => { if (p && weg) { mit.get(p.id)?.weg(); mit.delete(p.id); toast(`${p.name} ist weg`); } else if (p && !p.gruss && p.kleid) { p.gruss = true; toast(`${p.name} fährt mit`); } leute(); if (grund) { stand(grund); toast('Verbindung zum Raum ist weg'); } },
 });
-addEventListener('pagehide', () => netz.trenne());
+addEventListener('pagehide', () => netz.trenne()); document.addEventListener('visibilitychange', () => { if (!document.hidden) netz.wach?.(); });
 setInterval(() => { if (!F) netz.sende(); }, 1000); // auch aus der Werkstatt zeigen, dass man noch da ist
 function mitfahren(dt) {
   netz.sende(); const t = performance.now();
@@ -638,27 +638,26 @@ function leute() {
     if (F && p.stand) { const b = document.createElement('button'); b.className = 'sec'; b.textContent = 'Hinfahren'; b.onclick = () => { const s = p.stand; if (!F || !s) return; F = { ...start(), auf: s.auf, s: s.auf.zu ? s.auf.u(s.s - 7) : Math.max(0, s.s - 7), n: s.n > 0 ? s.n : 1.5, lenk: 0, top: F.top, hand: F.hand }; blick.yaw = F.auf.winkel(F.s); $('netz').close(); }; li.append(b); }
     l.append(li);
   }
-  $('nende').hidden = !netz.an; $('freunde').textContent = netz.leute.size ? `Freunde ${netz.leute.size}` : 'Freunde';
-  if (netz.leute.size) stand(''); else if (netz.raum) stand('Du bist im Raum. Sobald ein Freund dazukommt, steht er hier.');
+  $('nende').hidden = $('nraum').hidden = !netz.an; $('nwahl').hidden = netz.an || !kann; $('ncode').textContent = netz.code || ''; $('freunde').textContent = netz.leute.size ? `Freunde ${netz.leute.size}` : 'Freunde';
+  if (netz.leute.size) stand(''); else if (netz.an) stand('Der Raum ist offen. Schick deinen Freunden den Code und lass das Spiel offen.');
 }
 const stand = t => { $('nstand').textContent = t; }, versuch = (id, f) => $(id).addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { await f(); } catch (x) { stand(x instanceof Error && x.message ? x.message : 'Das hat nicht geklappt.'); } b.disabled = false; });
+const CLAUDE = !!window.claude || /(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname), ADRESSE = 'https://ztutut.github.io/s51-tuning/'; let kann = false;
 async function netzAuf() {
-  for (const k in ein) ein[k] = 0; $('nname').value = ich; leute(); $('netz').showModal();
-  if (!window.claude && !/(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname)) { $('ndirekt').hidden = !window.RTCPeerConnection || !window.CompressionStream; if ($('ndirekt').hidden) stand('Dieser Browser kann keine direkte Verbindung aufbauen. Bitte einen aktuellen nehmen.'); return; }
-  if (netz.raum) return; stand('Verbindung wird geprüft …'); const da = await netz.raumDa(); $('nraum').hidden = !da;
-  stand(da ? '' : 'Auf dieser Seite geht das nur für angemeldete Leute, die zu diesem Spiel eingeladen sind. Ohne Anmeldung klappt es mit der Android-App oder der HTML-Datei.');
+  for (const k in ein) ein[k] = 0; $('nname').value = ich; $('nhinweis').hidden = CLAUDE; $('nteilen').hidden = !navigator.share; leute(); $('netz').showModal(); if (netz.an) return;
+  if (CLAUDE) { stand('Verbindung wird geprüft …'); kann = !!await netz.raumDa(); stand(kann ? 'Hier klappt es nur mit Leuten, die angemeldet und zu diesem Spiel eingeladen sind.' : `Zusammen fahren geht hier nur angemeldet. Ohne Anmeldung klappt es auf ${ADRESSE}`); }
+  else { kann = !!window.RTCPeerConnection; if (!kann) stand('Dieser Browser kann keine direkte Verbindung aufbauen. Bitte einen aktuellen nehmen.'); }
+  leute();
 }
 for (const id of ['goNetz', 'freunde']) $(id).addEventListener('click', netzAuf);
 $('nzu').addEventListener('click', () => $('netz').close());
 $('nname').addEventListener('change', e => { ich = e.target.value.trim() && pruefName(e.target.value); e.target.value = ich; try { localStorage.setItem('s51-name', ich); } catch { /* privater Modus */ } netz.sende(true); });
-const zeig = (was, c) => { $('ncode').hidden = false; $('nwas').textContent = was; $('ntext').value = c; $('nteilen').hidden = !navigator.share; $('ncode').scrollIntoView({ block: 'nearest' }); };
-versuch('nein', async () => { stand('Einladung wird erstellt …'); zeig('Deine Einladung', await netz.einladen()); stand('Einladung ist fertig. Jetzt verschicken.'); });
-versuch('nverb', async () => { await netz.antwort($('nantwort').value); $('nantwort').value = ''; $('ncode').hidden = true; stand('Verbindung wird aufgebaut …'); setTimeout(() => { if (!netz.an) stand('Die Verbindung kam nicht zustande. Am besten klappt es, wenn beide im gleichen WLAN sind. Bitte neu einladen.'); }, 25000); });
-versuch('nannehmen', async () => { stand('Antwort wird erstellt …'); zeig('Deine Antwort', await netz.annehmen($('neinl').value)); $('neinl').value = ''; stand('Antwort ist fertig. Schick sie zurück und lass das Spiel offen.'); });
-versuch('nrein', async () => { const n = $('nraumname').value.toLowerCase().replace(/[^a-z0-9]/g, ''); if (n.length < 3) throw new Error('Das Wort braucht mindestens drei Buchstaben oder Ziffern.'); stand('Raum wird betreten …'); await netz.betrete('fahrt-' + n); });
-$('nkopie').addEventListener('click', async () => { const t = $('ntext'); try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); } stand('Kopiert.'); });
-$('nteilen').addEventListener('click', () => navigator.share({ text: $('ntext').value }).catch(() => { /* abgebrochen */ }));
-$('nende').addEventListener('click', () => { netz.trenne(); $('ncode').hidden = true; stand('Verbindung getrennt.'); });
+versuch('nauf', async () => { stand('Raum wird erstellt …'); await (CLAUDE ? netz.betrete(neuerCode()) : netz.erstelle()); });
+versuch('nrein', async () => { const c = pruefCode($('nein').value); $('nein').blur(); stand('Raum wird gesucht …'); await (CLAUDE ? netz.betrete(c) : netz.tritt(c)); });
+$('nein').addEventListener('keydown', e => { if (e.key === 'Enter') $('nrein').click(); });
+$('nkopie').addEventListener('click', async () => { try { await navigator.clipboard.writeText(netz.code); } catch { getSelection().selectAllChildren($('ncode')); document.execCommand('copy'); } toast('Code kopiert'); });
+$('nteilen').addEventListener('click', () => navigator.share({ text: `Fahr mit mir Moped! Raum-Code: ${netz.code}${CLAUDE ? '' : `\n${ADRESSE}`}` }).catch(() => { /* abgebrochen */ }));
+$('nende').addEventListener('click', () => { netz.trenne(); stand('Du hast den Raum verlassen.'); });
 
 // ---------- Ziele ----------
 $('goalsBtn').addEventListener('click', () => {

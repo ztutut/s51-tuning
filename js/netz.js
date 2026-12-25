@@ -1,4 +1,4 @@
-// Zusammen fahren: tauscht Name, Fahrzeug und Fahrzustand mit den Freunden aus. Zwei Wege: Raum der Claude-Seite oder direkte Verbindung über Einladungscodes.
+// Zusammen fahren: tauscht Name, Fahrzeug und Fahrzustand mit den Freunden aus. Alle geben denselben Raum-Code ein. Zwei Wege: Raum der Claude-Seite oder direkte Verbindung, bei der PeerJS nur die Verbindungsdaten vermittelt.
 // Alles, was von anderen kommt, wird hier geprüft, bevor das Spiel es benutzt.
 import { PARTS, SLOTS, OPTIK, FRESH, forBike } from './catalog.js';
 import { WEGE } from './wege.js';
@@ -24,22 +24,31 @@ export function pruefStand(a) {
   return { auf, s: zahl(a[1], 0, auf.n), n: zahl(a[2], -6, 6), psi: zahl(a[3], -.8, .8), lean: zahl(a[4], -1.2, 1.2), th: zahl(a[5], 0, 1.7), v: zahl(a[6], 0, 60), rueck: zahl(a[7], 0, 1), sturz: zahl(a[8], 0, 3) };
 }
 
-// Einladungscode: gepackte Verbindungsdaten als Text, den man verschicken kann
-const strom = async (b, S, art) => { const teile = []; let n = 0; for await (const t of leser(new Blob([b]).stream().pipeThrough(new S(art)))) { if ((n += t.length) > 40000) throw new Error('zu lang'); teile.push(t); } return new Uint8Array(await new Blob(teile).arrayBuffer()); };
-async function* leser(s) { const r = s.getReader(); for (let t; !(t = await r.read()).done;) yield t.value; }
-export async function code(o) { const b = await strom(new TextEncoder().encode(JSON.stringify(o)), CompressionStream, 'deflate-raw'); return 'S51-' + btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '-S51'; }
-export async function lies(t, art) {
-  const m = /S51-([\w-]{20,12000})-S51/.exec(String(t).replace(/\s+/g, '')); if (!m) throw new Error('Das ist kein vollständiger Code. Bitte den ganzen Text kopieren.');
-  let o; try { o = JSON.parse(new TextDecoder().decode(await strom(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), DecompressionStream, 'deflate-raw'))); } catch { throw new Error('Der Code ist beschädigt. Bitte noch einmal kopieren.'); }
-  if (o?.f !== FASSUNG) throw new Error('Ihr habt verschiedene Spielversionen. Bitte beide die neueste nehmen.');
-  if (o.art !== art) throw new Error(art === 'einladung' ? 'Das ist eine Antwort. Hier gehört die Einladung hinein.' : 'Das ist eine Einladung. Hier gehört die Antwort deines Freundes hinein.');
-  if (typeof o.sdp !== 'string' || typeof o.id !== 'string') throw new Error('Der Code ist beschädigt. Bitte noch einmal kopieren.');
-  return o;
+// Raum-Code: fünf Zeichen ohne verwechselbare wie 0/O oder 1/I/L
+const ZEICHEN = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LAENGE = 5;
+export const neuerCode = () => { let c = ''; while (c.length < LAENGE) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 248) c += ZEICHEN[b % 31]; } return c; };
+export function pruefCode(t) {
+  const c = String(t).toUpperCase().replace(/[\s-]/g, ''); if (c.length !== LAENGE || [...c].some(z => !ZEICHEN.includes(z))) throw new Error('Der Raum-Code hat fünf Zeichen, zum Beispiel K7M4Q. Bitte noch einmal prüfen.');
+  return c;
 }
+const DIENST = 'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.5', ID = c => 's51-tuning-' + c, zufall = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36)).join('');
+const EIS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }]; // öffentliche Zugangsdaten aus der PeerJS-Bibliothek, für Mobilfunknetze ohne direkten Weg
+const WARUM = { voll: `Der Raum ist voll. Mehr als ${MAX + 1} Leute gehen nicht.`, fassung: 'Ihr habt verschiedene Spielversionen. Bitte beide die neueste nehmen.', leer: 'Diesen Raum gibt es gerade nicht. Stimmt der Code? Wer den Raum erstellt hat, muss das Spiel offen haben.', dienst: 'Der Vermittlungsdienst antwortet nicht. Prüfe dein Internet und versuche es noch einmal.', netz: 'Der Raum ist da, aber die Verbindung klappt nicht. Am besten beide ins WLAN gehen und noch einmal beitreten.' };
+const fehler = w => Object.assign(new Error(WARUM[w] || WARUM.dienst), { warum: w });
+// Leitung zum Vermittler; bei(o) bekommt alle Nachrichten nach der Anmeldung
+const melde = (id, marke, bei, wieder) => new Promise((ok, nein) => {
+  const w = new WebSocket(`${DIENST}&id=${id}&token=${marke}`), puls = setInterval(() => w.readyState === 1 && w.send('{"type":"HEARTBEAT"}'), 5000), aus = setTimeout(() => { w.close(); nein(fehler('dienst')); }, 12000);
+  w.addEventListener('close', () => { clearInterval(puls); clearTimeout(aus); nein(fehler('dienst')); });
+  if (wieder) w.onopen = () => setTimeout(() => { clearTimeout(aus); ok(w); }, 1500); // ist die alte Leitung dort noch gemeldet, kommt kein OPEN
+  w.onmessage = e => { let o; try { o = JSON.parse(e.data); } catch { return; } if (o?.type === 'OPEN') { clearTimeout(aus); ok(w); } else if (o?.type === 'ID-TAKEN') { nein(fehler('belegt')); w.close(); } else if (o) bei(o, w); };
+});
+const sdpDa = (p, art) => p?.sdp?.type === art && typeof p.sdp.sdp === 'string' && p.sdp.sdp.length < 20000;
+// Der Dienst reicht nur vollständige Angebote und Antworten im PeerJS-Format weiter
+const brief = (type, dst, pc, connectionId) => JSON.stringify({ type, dst, payload: { sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }, type: 'data', connectionId, metadata: { f: FASSUNG }, label: connectionId, reliable: true, serialization: 'raw' } });
 
 export class Netz {
-  constructor({ ich, neu }) { this.ich = ich; this.neu = neu; this.leute = new Map(); this.kanaele = new Map(); this.offen = new Map(); this.raum = null; this.nr = 0; this.zuletzt = 0; } // ich() liefert { name, kleid, stand }; neu() meldet, dass sich die Runde geändert hat
-  get an() { return !!this.raum || this.kanaele.size > 0; }
+  constructor({ ich, neu }) { this.ich = ich; this.neu = neu; this.leute = new Map(); this.kanaele = new Map(); this.offen = new Map(); this.raum = null; this.code = null; this.lauf = 0; this.nr = 0; this.zuletzt = 0; } // ich() liefert { name, kleid, stand }; neu() meldet, dass sich die Runde geändert hat
+  get an() { return !!this.code; }
 
   // Eingehende Nachricht. Teile, die fehlen, bleiben wie zuvor
   nimm(id, o) {
@@ -65,43 +74,64 @@ export class Netz {
 
   // ---------- Raum auf der Claude-Seite ----------
   async raumDa() { try { return this.dienst ??= await window.claude?.use('room') ?? null; } catch { return null; } }
-  async betrete(name) {
-    this.raum?.leave?.(); for (const id of [...this.leute.keys()]) this.weg(id);
-    const r = await (await this.raumDa()).join(name); this.raum = r; this.voll = null;
+  async betrete(code) {
+    this.trenne(); const lauf = this.lauf, r = await (await this.raumDa()).join('fahrt-' + code.toLowerCase()); if (lauf !== this.lauf) return r.leave?.(); this.raum = r; this.code = code; this.voll = null;
     const alle = l => {
       const da = new Map(l.filter(p => !p.sameTab && p.presence?.f).map(p => ['r' + p.peer, p])); for (const id of [...this.leute.keys()]) if (!da.has(id)) this.weg(id);
       for (const [id, p] of da) if (this.leute.get(id)?.marke !== p.updatedAt || !p.updatedAt) { this.nimm(id, p.presence); const q = this.leute.get(id); if (q) q.marke = p.updatedAt; }
     };
-    r.onPeers(({ peers }) => this.raum === r && alle(peers), () => { if (this.raum === r) { this.raum = null; for (const id of [...this.leute.keys()]) this.weg(id); this.neu(); } });
+    r.onPeers(({ peers }) => this.raum === r && alle(peers), () => { if (this.raum === r) this.trenne(); });
     this.sende(true); this.neu();
   }
 
-  // ---------- Direkte Verbindung: wer einlädt, reicht die Nachrichten der anderen weiter ----------
-  leitung() { return new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); } // shortcut: ohne Umleitungsserver, in manchen Mobilfunk- und Firmennetzen klappt es nicht; dann einen TURN-Server eintragen
+  // ---------- Direkte Verbindung: wer den Raum erstellt, reicht die Nachrichten der anderen weiter ----------
   gesammelt(pc) { return new Promise(r => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 4000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); }); }
   verkable(k, id, pc) {
     let fenster = 0, n = 0;
     k.onopen = () => { this.kanaele.set(id, k); this.offen.delete(id); this.voll = null; this.sende(true); for (const p of this.leute.values()) if (this.gastgeber && p.id !== id) this.schick(k, JSON.stringify({ f: FASSUNG, von: p.id, name: p.name, kleid: p.kleid, stand: null })); this.neu(); };
     k.onmessage = e => {
+      if (this.kanaele.get(id) !== k) return; // nach dem Verlassen kann noch etwas ankommen
       const t = performance.now(); if (t - fenster > 1000) { fenster = t; n = 0; } if (++n > 150 || typeof e.data !== 'string' || e.data.length > 6000) return;
       let o; try { o = JSON.parse(e.data); } catch { return; } if (!o || typeof o !== 'object') return;
       if (this.gastgeber) { this.nimm(id, o); if (this.leute.has(id)) { const s = JSON.stringify({ ...o, von: id }); for (const [j, q] of this.kanaele) if (j !== id) this.schick(q, s); } }
       else { const von = typeof o.von === 'string' ? 'x' + o.von.slice(0, 12) : id; o.ende ? this.weg(von) : this.nimm(von, o); }
     };
-    k.onclose = () => { this.kanaele.delete(id); pc.close(); if (this.gastgeber) { this.weg(id); for (const q of this.kanaele.values()) this.schick(q, JSON.stringify({ f: FASSUNG, von: id, ende: 1 })); } else for (const j of [...this.leute.keys()]) this.weg(j); this.neu(); };
+    k.onclose = () => { pc.close(); if (this.kanaele.get(id) !== k) return; this.kanaele.delete(id); if (this.gastgeber) { this.weg(id); for (const q of this.kanaele.values()) this.schick(q, JSON.stringify({ f: FASSUNG, von: id, ende: 1 })); } else { this.trenne(); this.neu(null, false, 'Der Raum ist zu oder die Verbindung ist weg. Mit dem Code kannst du wieder beitreten.'); } this.neu(); };
     pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'failed' && k.readyState === 'open') k.close(); });
   }
-  async einladen() {
-    if (this.kanaele.size >= MAX) throw new Error(`Mehr als ${MAX} Mitfahrer gehen nicht.`); if (this.kanaele.size && !this.gastgeber) throw new Error('Du fährst schon bei jemandem mit. Nur wer die Runde eröffnet hat, kann weitere Freunde einladen.');
-    this.gastgeber = true; const pc = this.leitung(), id = 'g' + ++this.nr; this.verkable(pc.createDataChannel('s51'), id, pc); this.offen.set(id, pc);
-    await pc.setLocalDescription(await pc.createOffer()); await this.gesammelt(pc); return code({ f: FASSUNG, art: 'einladung', id, sdp: pc.localDescription.sdp });
+  async erstelle() {
+    this.trenne(); const lauf = this.lauf, marke = zufall();
+    for (let i = 0; ; i++) { const c = neuerCode(); try { await this.halte(c, marke, lauf); break; } catch (e) { if (e.warum !== 'belegt' || i > 4) throw e; } }
   }
-  async antwort(text) { const o = await lies(text, 'antwort'), pc = this.offen.get(o.id); if (!pc || pc.signalingState !== 'have-local-offer') throw new Error('Diese Antwort gehört zu einer älteren Einladung. Bitte neu einladen.'); await pc.setRemoteDescription({ type: 'answer', sdp: o.sdp }); }
-  async annehmen(text) {
-    const o = await lies(text, 'einladung'); if (this.kanaele.size) throw new Error('Du bist schon verbunden.');
-    this.gastgeber = false; for (const pc of this.offen.values()) pc.close(); this.offen.clear(); const pc = this.leitung(); this.offen.set('h', pc); pc.ondatachannel = e => this.verkable(e.channel, 'h', pc);
-    await pc.setRemoteDescription({ type: 'offer', sdp: o.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await this.gesammelt(pc);
-    return code({ f: FASSUNG, art: 'antwort', id: o.id, sdp: pc.localDescription.sdp });
+  // Raum beim Vermittler offen halten. Handys kappen die Leitung, sobald man zum Verschicken in den Chat wechselt: dann mit derselben Marke neu anmelden
+  async halte(c, marke, lauf, wieder) {
+    const w = await melde(ID(c), marke, (o, w) => this.gast(o, w, lauf), wieder); if (lauf !== this.lauf) return w.close();
+    this.gastgeber = true; this.code = c; this.draht = w; this.wach = () => { if (this.draht === w) { this.draht = null; w.close(); nochmal(); } };
+    const nochmal = () => { if (lauf === this.lauf) this.halte(c, marke, lauf, true).catch(() => setTimeout(nochmal, 3000)); };
+    w.addEventListener('close', () => { if (this.draht === w) { this.draht = null; setTimeout(nochmal, 1000); } }); if (w.readyState > 1) this.wach(); this.neu();
   }
-  trenne() { this.raum?.leave?.(); this.raum = null; for (const k of [...this.kanaele.values()]) k.close(); for (const pc of this.offen.values()) pc.close(); this.offen.clear(); for (const id of [...this.leute.keys()]) this.weg(id); this.neu(); }
+  async gast(o, w, lauf) {
+    if (o.type !== 'OFFER' || typeof o.src !== 'string' || lauf !== this.lauf || !sdpDa(o.payload, 'offer') || this.offen.size > 7) return;
+    const warum = o.payload.metadata?.f !== FASSUNG ? 'fassung' : this.kanaele.size >= MAX ? 'voll' : null, pc = new RTCPeerConnection({ iceServers: EIS }), id = 'g' + ++this.nr; this.offen.set(id, pc);
+    const zu = () => { if (this.offen.get(id) === pc) { this.offen.delete(id); pc.close(); } }; setTimeout(zu, 30000);
+    pc.ondatachannel = ({ channel: k }) => { if (!warum) return this.verkable(k, id, pc); const nein = () => { k.send(JSON.stringify({ f: FASSUNG, warum })); setTimeout(zu, 2000); }; k.readyState === 'open' ? nein() : k.onopen = nein; };
+    try { await pc.setRemoteDescription(o.payload.sdp); await pc.setLocalDescription(await pc.createAnswer()); await this.gesammelt(pc); if (w.readyState === 1) w.send(brief('ANSWER', o.src, pc, String(o.payload.connectionId))); } catch { zu(); }
+  }
+  async tritt(c) {
+    this.trenne(); const lauf = this.lauf, pc = new RTCPeerConnection({ iceServers: EIS }); let uhr; this.gastgeber = false; this.offen.set('h', pc);
+    try {
+      const k = pc.createDataChannel('s51'), da = new Promise((ok, nein) => k.addEventListener('message', e => { let o; try { o = JSON.parse(e.data); } catch { /* zählt nicht */ } o?.warum ? nein(fehler(o.warum)) : ok(); })); da.catch(() => { /* wird unten behandelt */ }); this.verkable(k, 'h', pc);
+      await pc.setLocalDescription(await pc.createOffer()); await this.gesammelt(pc); let sdp;
+      for (let i = 0; !sdp; i++) { // der andere kann gerade im Chat sein und sich neu anmelden. Jedes Mal frisch, denn eine Wiederholung verschluckt der Dienst
+        if (i > 2) throw fehler('leer'); if (i) await new Promise(r => setTimeout(r, 2500)); if (lauf !== this.lauf) return;
+        let ok; const antwort = new Promise(r => { ok = r; }), w = await melde('s51-gast-' + zufall(), zufall(), o => { if (o.type === 'EXPIRE') ok(); else if (o.type === 'ANSWER' && o.src === ID(c) && sdpDa(o.payload, 'answer')) ok(o.payload.sdp); });
+        w.send(brief('OFFER', ID(c), pc, 'dc_' + zufall())); uhr = setTimeout(ok, 9000); sdp = await antwort; clearTimeout(uhr); w.close();
+      }
+      if (lauf !== this.lauf) return; await pc.setRemoteDescription(sdp); await Promise.race([da, new Promise((_, nein) => { uhr = setTimeout(() => nein(fehler('netz')), 20000); })]); if (lauf === this.lauf) { this.code = c; this.neu(); }
+    } catch (e) { pc.close(); if (lauf !== this.lauf) return; this.trenne(); throw e; } finally { clearTimeout(uhr); }
+  }
+  trenne() {
+    this.lauf++; this.code = null; this.raum?.leave?.(); this.raum = null; const w = this.draht; this.draht = this.wach = null; w?.close();
+    const l = [...this.kanaele.values()]; this.kanaele.clear(); for (const k of l) k.close(); for (const pc of this.offen.values()) pc.close(); this.offen.clear(); for (const id of [...this.leute.keys()]) this.weg(id); this.neu();
+  }
 }
