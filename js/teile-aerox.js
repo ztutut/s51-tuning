@@ -343,7 +343,7 @@ export const optik = {
     { id: 'sa282388', brand: 'STR8', name: 'LED-Streifen pink, 60 cm', price: 6.8, look: 0xff3fae, fix: 1 },
   ],
   anbau: [
-    { id: 'xkz', name: 'Kennzeichen', price: 0 },
+    { id: 'xkz', name: 'Kennzeichen mit Halter', price: 0 },
   ],
 };
 export const FRISCH = {

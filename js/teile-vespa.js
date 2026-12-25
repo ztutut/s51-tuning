@@ -217,7 +217,7 @@ export const optik = {
     { id: 'vsem1', name: 'Ohne Schriftzug', price: 0, look: 'none', fix: 1 },
   ],
   anbau: [
-    { id: 'vskz', name: 'Kennzeichen', price: 0, fix: 1 },
+    { id: 'vskz', name: 'Kennzeichen mit Halter', price: 0, fix: 1 },
     { id: 'sa78780', brand: 'RMS', name: 'Gepäckträger vorn', price: 45.51, look: { col: 0x141517 } },
     { id: 'sa59610', brand: 'RMS', name: 'Fußmatte Gummi', price: 3.7, look: { col: 0x1a1b1d } },
   ],

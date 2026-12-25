@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { V, mesh, group, rod, tube, shape, plate, box, loft, haut, net, spring, canvasTex, bake } from './geo.js';
 import { M, std, lac, own, plateMat, grain } from './bike.js';
-import { Zip, ZBUILD, mix, bild, sechseck, tachoMat } from './zip.js';
+import { Zip, ZBUILD, mix, bild, sechseck, tachoMat, radhaus } from './zip.js';
 import { carbon, dop, reihe, weich, paar } from './aerox.js';
 
 const VX = 1.28, DX = .08; // Vorderachse; so viel weiter vorn als an der Zip sitzt der Lenker
@@ -187,8 +187,7 @@ export class Sfera extends Zip {
     }
     // Spritzschutz mit Kennzeichen: läuft vom Heck in eine Spitze aus
     const S = (x, v) => { const s = x < .5 ? -1 : 1, q = Math.abs(x * 2 - 1), a = haut(LEUCHTE, s)(1 - q, 1), e = [mix(-.312, -.1, q ** 1.6), mix(.385, .47, q ** 1.2), s * mix(0, .15, Math.min(1, q * 1.25) ** .8)], w = v ** 1.15; return [mix(a[0], e[0], w), mix(a[1] - .002, e[1], v), mix(a[2], e[2], w)]; };
-    g.add(net(S, 60, 24, mv), tube(reihe(50, x => S(x, 1)), .003, mv, 80));
-    if (anbau.includes('xkz')) { const h = group(box(.004, .134, .109, k, null, null, .001), mesh(new THREE.PlaneGeometry(.105, .13), plateMat('SFR'), [-.0032, 0, 0], [0, -Math.PI / 2, 0])), a = S(.5, .2), e = S(.5, .95); h.position.set((a[0] + e[0]) / 2 - .008, (a[1] + e[1]) / 2, 0); h.rotation.z = -Math.atan2(a[0] - e[0], a[1] - e[1]); g.add(h); }
+    if (anbau.includes('xkz')) { g.add(net(S, 60, 24, mv), tube(reihe(50, x => S(x, 1)), .003, mv, 80)); const h = group(box(.004, .134, .109, k, null, null, .001), mesh(new THREE.PlaneGeometry(.105, .13), plateMat('SFR'), [-.0032, 0, 0], [0, -Math.PI / 2, 0])), a = S(.5, .2), e = S(.5, .95); h.position.set((a[0] + e[0]) / 2 - .008, (a[1] + e[1]) / 2, 0); h.rotation.z = -Math.atan2(a[0] - e[0], a[1] - e[1]); g.add(h); } else g.add(radhaus(BACKE, LEUCHTE, .18, mv));
     // Aufkleber: Sechseck vorn, S50 neben der Sitzbank, Sfera auf der Backe
     F.add(bild((x, v) => { const y = (.5 - x) * .036, s = y < 0 ? -1 : 1, q = front(s)(Math.abs(y) / .3, mix(.155, .195, v)); return [q[0] + .002, q[1] + .001, y]; }, sechseck()));
     if (P('xdekor').look !== 'none') for (const s of [1, -1]) { const h = haut(BACKE, s), f = (t0, t1, a, b, d) => (x, v) => { const q = h(s > 0 ? mix(t1, t0, x) : mix(t0, t1, x), mix(a, b, v)); return [q[0], q[1], q[2] + s * d]; };

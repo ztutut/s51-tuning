@@ -130,6 +130,10 @@ export const ZBUILD = {
   },
 };
 
+// Ohne Kennzeichenhalter sieht man von hinten unter das Heck: schwarze Seitenwände innen und ein Dach überm Rad
+export const radhaus = (seiten, leuchten, breit, m) => group(...paar(s => { const h = haut(seiten, s); return net((x, v) => { const q = h(x, v); return [q[0] - .006 * (1 - x), q[1], q[2] - s * Math.min(.007, Math.abs(q[2]))]; }, 40, 24, m); }),
+  net((x, v) => { const s = x < .5 ? -1 : 1, q = Math.abs(x * 2 - 1), a = haut(leuchten, s)(1 - q, 1); return [mix(a[0] + .004, .16, v), mix(a[1] + .003, .6, v) - .04 * Math.sin(Math.PI * v), s * mix(Math.abs(a[2]) - .006 * q, breit * q, v)]; }, 40, 24, m));
+
 export class Zip extends Aerox {
   // Abweichungen der Unterklasse: Art der Teile, Versatz von Gabel und Lenker nach vorn, Spiegelfuß [x, y, z, hoch, außen]
   get art() { return 'zip'; }
@@ -298,8 +302,8 @@ export class Zip extends Aerox {
     }
     { const w = bl; if (w === 'wing') for (const s of [1, -1]) { const h = haut(SCHILD, s); g.add(varTube(reihe(4, i => { const q = h(.6 + i * .1, .8 - i * .15); return [q[0] + .006, q[1] + .004, q[2] + s * .005]; }), [[0, .001], [.4, .008], [1, .001]], k, 24, null, 14)); } }
     // Kennzeichenträger
-    const kz = plate(shape([[-.088, .582], [-.04, .562], [-.05, .53], [-.1, .5], [-.155, .447], [-.2, .404], [-.268, .369], [-.262, .378], [-.212, .428], [-.165, .5], [-.13, .548]]), .13, mv, .006); g.add(kz);
-    if (anbau.includes('xkz')) { const h = group(box(.004, .134, .109, k, null, null, .001), mesh(new THREE.PlaneGeometry(.105, .13), plateMat('ZIP'), [-.0032, 0, 0], [0, -Math.PI / 2, 0])); h.position.set(-.179, .494, 0); h.rotation.z = -.6; g.add(h); }
+    const kz = plate(shape([[-.088, .582], [-.04, .562], [-.05, .53], [-.1, .5], [-.155, .447], [-.2, .404], [-.268, .369], [-.262, .378], [-.212, .428], [-.165, .5], [-.13, .548]]), .13, mv, .006);
+    if (anbau.includes('xkz')) { g.add(kz); const h = group(box(.004, .134, .109, k, null, null, .001), mesh(new THREE.PlaneGeometry(.105, .13), plateMat('ZIP'), [-.0032, 0, 0], [0, -Math.PI / 2, 0])); h.position.set(-.179, .494, 0); h.rotation.z = -.6; g.add(h); } else g.add(radhaus(HECK, LEUCHTE, .148, mv));
     if (anbau.includes('zpbg')) { // Haltebügel in Wagenfarbe, innen schwarz
       const m = dop((this.farbe?.zpbg == null ? this.paintPlain : lac(this.farbe.zpbg)).clone()), K = new THREE.CatmullRomCurve3([[.13, .722, .152], [.05, .752, .15], [-.05, .79, .142], [-.14, .825, .125], [-.196, .846, .095], [-.215, .853, .045], [-.217, .854, 0], [-.215, .853, -.045], [-.196, .846, -.095], [-.14, .825, -.125], [-.05, .79, -.142], [.05, .752, -.15], [.13, .722, -.152]].map(q => V(...q)));
       g.add(own(net((x, v) => { const c = K.getPointAt(v), t = K.getTangentAt(v), n = V(t.z, 0, -t.x).normalize(), a = x * 2 * Math.PI, e = Math.min(1, Math.min(v, 1 - v) * 9 + .25); return [c.x + n.x * Math.cos(a) * .023 * e, c.y + Math.sin(a) * .013, c.z + n.z * Math.cos(a) * .023 * e]; }, 20, 90, m), m));
