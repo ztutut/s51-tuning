@@ -4,6 +4,7 @@
 import * as X from './teile-aerox.js';
 import * as Z from './teile-zip.js';
 import * as W from './teile-vespa.js';
+import * as SF from './teile-sfera.js';
 export const SLOTS = [
   { id: 'zylinder', name: 'Zylinder' },
   { id: 'kolben', name: 'Kolben', simson: 1 },
@@ -13,9 +14,9 @@ export const SLOTS = [
   { id: 'filter', name: 'Luftfilter' },
   { id: 'stutzen', name: 'Ansaugstutzen' },
   { id: 'zuendung', name: 'Zündung' },
-  { id: 'vario', nur: 'aerox zip', name: 'Variomatik' },
+  { id: 'vario', nur: 'aerox zip sfera', name: 'Variomatik' },
   { id: 'kupplung', name: 'Kupplung' },
-  { id: 'getriebe', nur: 'aerox zip vespa', name: 'Übersetzung' },
+  { id: 'getriebe', nur: 'aerox zip vespa sfera', name: 'Übersetzung' },
 ];
 
 // Zylinder: nm = Spitzendrehmoment bei passendem Umfeld, rpm = Nenndrehzahl, sport 0..1 = spitze Auslegung
@@ -172,8 +173,8 @@ export const OPTIK = [
   { id: 'kblinker', nur: 'schwalbe', name: 'Blinker', ex: true },
   { id: 'kheck', nur: 'schwalbe', name: 'Rücklicht', ex: true },
   { id: 'ktraeger', nur: 'schwalbe', name: 'Gepäckträger', ex: true },
-  ...X.kategorien.map(k => ({ ...k, nur: ['aerox', Z.mit.includes(k.id) && 'zip', W.mit.includes(k.id) && 'vespa'].filter(Boolean).join(' ') })),
-  ...Z.kategorien.map(k => ({ ...k, nur: W.mit.includes(k.id) ? 'zip vespa' : 'zip' })),
+  ...X.kategorien.map(k => ({ ...k, nur: ['aerox', Z.mit.includes(k.id) && 'zip', W.mit.includes(k.id) && 'vespa', SF.mit.includes(k.id) && 'sfera'].filter(Boolean).join(' ') })),
+  ...Z.kategorien.map(k => ({ ...k, nur: W.mit.includes(k.id) ? 'zip vespa sfera' : 'zip sfera' })),
   ...W.kategorien.map(k => ({ ...k, nur: 'vespa' })),
   { id: 'anbau', name: 'Anbauteile', multi: true },
 ];
@@ -366,11 +367,12 @@ const optik = {
 
 export const PARTS = {};
 const motor = { zylinder, kolben, kopf, vergaser, auspuff, filter, stutzen, zuendung, kupplung };
-// Simson-Teile passen nur an Simson; Aerox, Zip und Vespa haben eigene Listen und teilen sich die universellen Teile
+// Simson-Teile passen nur an Simson; Aerox, Zip, Sfera und Vespa haben eigene Listen und teilen sich die universellen Teile
 const teil = (slot, p, extra) => (PARTS[p.id] = { ...p, slot, motor: slot in motor || slot in X.motor, ...extra });
 for (const [slot, list] of [...Object.entries(motor), ...Object.entries(optik)]) for (const p of list) teil(slot, p, { simson: 1 });
-for (const [slot, list] of [...Object.entries(X.motor), ...Object.entries(X.optik)]) for (const p of list) teil(slot, p, { nur: slot === 'xesd' ? 'aerox zip vespa' : Z.gemeinsam.has(p.id) || (slot === 'xneon' && p.price) ? 'aerox zip' : 'aerox' });
-for (const [slot, list] of [...Object.entries(Z.motor), ...Object.entries(Z.optik)]) for (const p of list) teil(slot, p, { nur: 'zip' });
+for (const [slot, list] of [...Object.entries(X.motor), ...Object.entries(X.optik)]) for (const p of list) teil(slot, p, { nur: slot === 'xesd' ? 'aerox zip vespa sfera' : Z.gemeinsam.has(p.id) || (slot === 'xneon' && p.price) ? 'aerox zip sfera' : 'aerox' });
+for (const [slot, list] of [...Object.entries(Z.motor), ...Object.entries(Z.optik)]) for (const p of list) teil(slot, p, { nur: SF.nicht.has(p.id) ? 'zip' : 'zip sfera' });
+for (const [slot, list] of Object.entries(SF.teile)) for (const p of list) teil(slot, p, { nur: 'sfera' });
 for (const [slot, list] of [...Object.entries(W.motor), ...Object.entries(W.optik)]) for (const p of list) teil(slot, p, { nur: 'vespa' });
 // Frühere Einzelfarben sind jetzt ein Teil mit wählbarer Farbe: [neues Teil, Farbe]
 export const MERGED = { hb2: ['hb1', 0x1450c8], hb3: ['hb1', 0xd19a1e], hb4: ['hb1', 0xe85a0c], hb5: ['hb1', 0x1f9a3a], hb6: ['hb1', 0x6a2bb0], br2: ['br1', 0xc4140e], td3: ['td2', 0x1f9a3a], td4: ['td2', 0x6a2bb0] };
@@ -381,6 +383,8 @@ export const migrate = o => {
 export const FARBEN = [['Schwarz', 0x1a1b1d], ['Silber', 0xb9bcbf], ['Weiß', 0xe9e9e4], ['Rot', 0xc4140e], ['Orange', 0xe85a0c], ['Gelb', 0xf0b800], ['Gold', 0xd19a1e], ['Grün', 0x1f9a3a], ['Blau', 0x1450c8], ['Violett', 0x6a2bb0]];
 export const tintable = p => { const c = OPTIK.find(c => c.id === p.slot); return !!(c?.ex || c?.multi || c?.tint) && !p.fix && !['xdekor', 'xring', 'xreifen', 'xlicht', 'xblinker', 'xglas', 'xheck', 'xneon', 'xhoch', 'xluft'].includes(p.slot) && !['esd0', 'xes0', 'xkz', 'xgr0', 'xva0', 'zpgr0', 'zpva0', 'kennzeichen', 'blx', 'spx', 'st0', 'kbx', 'kt0', 'kleisten'].includes(p.id); };
 export const bySlot = s => Object.values(PARTS).filter(p => p.slot === s);
+// Serienteil einer Rollerkategorie: das eigene, sonst das der Zip bzw. das gemeinsame
+export const serie = (slot, art) => { const l = Object.values(PARTS).filter(p => p.slot === slot && p.nur?.includes(art)); return l.find(p => !p.price && p.nur === art) || l.find(p => !p.price && p.nur.startsWith(art === 'sfera' ? 'zip' : art)) || l[0]; };
 // Kolben und Köpfe passen nur zu bestimmten Hubräumen
 export const fits = (p, build) => !p.fit || p.fit.includes(PARTS[build.zylinder].ccm);
 
@@ -394,12 +398,12 @@ export const START = {
 };
 
 // Fahrzeuge in der Garage: jedes hat seine eigenen Teile und Werte, Geld und Ziele gelten gemeinsam.
-export const BIKES = [{ id: 's51', name: 'Simson S51' }, { id: 'schwalbe', name: 'Schwalbe KR51/2' }, { id: 'aerox', name: 'Yamaha Aerox' }, { id: 'zip', name: 'Piaggio Zip' }, { id: 'vespa', name: 'Vespa 50 Special' }];
-export const ROLLER = ['aerox', 'zip', 'vespa'];
+export const BIKES = [{ id: 's51', name: 'Simson S51' }, { id: 'schwalbe', name: 'Schwalbe KR51/2' }, { id: 'aerox', name: 'Yamaha Aerox' }, { id: 'zip', name: 'Piaggio Zip' }, { id: 'sfera', name: 'Piaggio Sfera 50' }, { id: 'vespa', name: 'Vespa 50 Special' }];
+export const ROLLER = ['aerox', 'zip', 'sfera', 'vespa'];
 export const forBike = (x, bike) => (x.nur ? x.nur.includes(bike) : !x.simson || !ROLLER.includes(bike));
 const EIGEN = ['build', 'optik', 'anbau', 'tune', 'farbe', 'owned', 'best', 'runs', 'damaged'];
 const own = o => Object.fromEntries(EIGEN.filter(k => k in o).map(k => [k, o[k]]));
-export const FRESH = { s51: own(START), schwalbe: { ...own(START), optik: { lack: 'l1', felgen: 'w0', reifen: 't0', ksitz: 'kq0', klenker: 'kl0' }, anbau: ['spiegel', 'kennzeichen'], owned: ['l1'] }, aerox: { ...own(START), ...X.FRISCH }, zip: { ...own(START), ...Z.FRISCH }, vespa: { ...own(START), ...W.FRISCH } };
+export const FRESH = { s51: own(START), schwalbe: { ...own(START), optik: { lack: 'l1', felgen: 'w0', reifen: 't0', ksitz: 'kq0', klenker: 'kl0' }, anbau: ['spiegel', 'kennzeichen'], owned: ['l1'] }, aerox: { ...own(START), ...X.FRISCH }, zip: { ...own(START), ...Z.FRISCH }, sfera: { ...own(START), ...SF.FRISCH }, vespa: { ...own(START), ...W.FRISCH } };
 const revive = (id, o = {}) => { const f = structuredClone(FRESH[id]); return { ...f, ...own(migrate(o)), build: { ...f.build, ...o.build }, optik: { ...f.optik, ...o.optik }, tune: { ...f.tune, ...o.tune } }; };
 // Alte Aerox-Spielstände: Teile, die es an der Aerox nicht mehr gibt, fliegen raus; Gekauftes wird erstattet
 const passt = id => PARTS[id]?.nur?.includes('aerox'), nurAerox = o => Object.fromEntries(Object.entries(o || {}).filter(([, id]) => passt(id)));
@@ -414,6 +418,9 @@ export const loadSave = o => {
 };
 export const swapBike = (S, id) => (S.bike === id ? S : { ...S, garage: { ...S.garage, [S.bike]: own(S) }, bike: id, ...revive(id, S.garage[id]) });
 
+// Lohn je Messfahrt: wächst mit der Leistung
+export const messlohn = ps => Math.round(10 + 5 * ps);
+
 // t(result, state) => erreicht?
 export const GOALS = [
   { id: 'first', name: 'Erste Messung', text: 'Miss dein Moped im Serienzustand.', pay: 60, t: r => r.ps > 0 },
@@ -427,6 +434,7 @@ export const GOALS = [
   { id: 'x12', name: 'Rollerkönig', text: 'Miss die Aerox mit mindestens 12 PS.', pay: 220, t: (r, S) => r.ps >= 12 && S.bike === 'aerox' },
   { id: 'x20', name: 'Volle Drehzahl', text: 'Miss die Aerox mit 20 PS aus 70 ccm.', pay: 450, t: (r, S) => r.ps >= 20 && r.ccm === 70 && S.bike === 'aerox' },
   { id: 'zip9', name: 'Kleiner Renner', text: 'Miss die Zip mit mindestens 9 PS.', pay: 200, t: (r, S) => r.ps >= 9 && S.bike === 'zip' },
+  { id: 'sfera7', name: 'Runde Sache', text: 'Miss die Sfera mit mindestens 7 PS.', pay: 180, t: (r, S) => r.ps >= 7 && S.bike === 'sfera' },
   { id: 'vespa8', name: 'Wespenstich', text: 'Miss die Vespa mit mindestens 8 PS.', pay: 200, t: (r, S) => r.ps >= 8 && S.bike === 'vespa' },
   { id: 'n14', name: 'Drehmomentwalze', text: 'Miss mindestens 14 Nm.', pay: 200, t: r => r.nm >= 14 },
   { id: 'p13', name: 'Sechziger am Limit', text: 'Miss 12 PS mit 60 ccm.', pay: 220, t: r => r.ps >= 12 && r.ccm === 60 },

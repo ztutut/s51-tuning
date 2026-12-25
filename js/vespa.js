@@ -1,10 +1,10 @@
 // Vespa 50 Special: selbsttragende Blechkarosserie, Motor als Triebsatz rechts am Hinterrad, einseitige Schwinge vorn rechts.
 // Linien aus vier Museumsfotos (Wikimedia Commons, „Vespa 50 Special prima serie“ von rechts, links, vorn und hinten) abgenommen, Maßstab: Radstand 1180 mm. Räder mit 10 Zoll wie ab 1972.
 import * as THREE from 'three';
-import { PARTS } from './catalog.js';
+import { PARTS, serie } from './catalog.js';
 import { V, mesh, group, rod, tube, varTube, shape, plate, rrect, box, loft, haut, net, latheZ, canvasTex, bake, curve } from './geo.js';
 import { BUILD, M, std, ano, lac, own, script, plateMat, grain, esdTopf } from './bike.js';
-import { Aerox, XBUILD, serie, carbon, dop, reihe, weich, paar, profil } from './aerox.js';
+import { Aerox, XBUILD, carbon, dop, reihe, weich, paar, profil } from './aerox.js';
 
 const VR = [1.18, .207], HR = [0, .207], KW = [.045, .305], Zm = .092; // Achsen, Kurbelwelle, Zylindermitte liegt rechts neben dem Rad
 const mix = (a, b, t) => a + (b - a) * t;

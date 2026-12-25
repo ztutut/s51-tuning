@@ -1,7 +1,7 @@
 // Yamaha Aerox 50 (YQ50) mit liegendem Minarelli-Motor, wassergekühlt.
 // Maße aus fünf Fotos (Wikimedia Commons) per Bündelausgleich zurückgerechnet, Maßstab: Radstand 1256 mm (Fahrerhandbuch).
 import * as THREE from 'three';
-import { PARTS } from './catalog.js';
+import { PARTS, serie } from './catalog.js';
 import { V, mesh, group, rod, tube, varTube, latheZ, shape, plate, rrect, box, loft, shell, haut, net, spring, inst, canvasTex, bake, curve } from './geo.js';
 import { Bike, BUILD, M, esdTopf, std, ano, lac, own, script, plateMat, quilt, stepUV, grain, gaugeMat, cap } from './bike.js';
 
@@ -229,15 +229,17 @@ export function rad(rim, tyre, vorn, scheibe) {
   const A = o => own(o, m);
   g.add(A(latheZ([[.172, -.052], [.178, -.05], [.178, -.045], [.166, -.04], [.16, -.024], [.155, -.012], [.155, .012], [.16, .024], [.166, .04], [.178, .045], [.178, .05], [.172, .052], [.16, .045], [.15, .02], [.148, 0], [.15, -.02], [.16, -.045], [.172, -.052]].map(([x, z]) => [x - q, z]), m, 80)));
   if (rim.ring != null) for (const s of [-1, 1]) g.add(latheZ([[.1715 - q, s * .0529], [.163 - q, s * .048]], dop(std(rim.ring, 0, .4)), 90)); // Randaufkleber
-  g.add(A(rod([0, 0, -.05], [0, 0, .05], .034, m, .034, 32)), rod([0, 0, .05], [0, 0, .056], .02, M.steel, .02, 24), rod([0, 0, -.075], [0, 0, .075], .008, M.steel));
-  const sp = group(), n = rim.n, dick = klein ? [.034, .015] : [.031, .0125], f = shape([[.026, -dick[0] * .62], [.075 - q / 2, -dick[1]], [.12 - q, -dick[1]], [.154 - q, -dick[1] * 1.7], [.154 - q, dick[1] * 1.7], [.12 - q, dick[1]], [.075 - q / 2, dick[1]], [.026, dick[0] * .62]]);
-  for (let i = 0; i < n; i++) { const a = A(plate(f, .03, m, .006, 3)); a.rotation.z = i / n * 6.2832 + .3; sp.add(a); }
-  if (vorn) { // Bremsscheibe links
+  if (!rim.stern) g.add(rod([0, 0, .05], [0, 0, .056], .02, M.steel, .02, 24));
+  g.add(A(rod([0, 0, -.05], [0, 0, rim.stern ? .03 : .05], .034, m, .034, 32)), rod([0, 0, -.075], [0, 0, rim.stern ? .02 : .075], .008, M.steel));
+  const sp = group(), n = rim.n, dick = klein ? [.034, .015] : [.031, .0125], f = shape(rim.stern ? [[.03, -.038], [.055, -.031], [.075, -.029], [.095, -.034], [.121, -.047], [.121, .047], [.095, .034], [.075, .029], [.055, .031], [.03, .038]] : [[.026, -dick[0] * .62], [.075 - q / 2, -dick[1]], [.12 - q, -dick[1]], [.154 - q, -dick[1] * 1.7], [.154 - q, dick[1] * 1.7], [.12 - q, dick[1]], [.075 - q / 2, dick[1]], [.026, dick[0] * .62]]);
+  if (rim.stern) f.holes.push(new THREE.Path().absellipse(.092, 0, .0095, .0145, 0, 6.2832, true)), g.add(rod([0, 0, .02], [0, 0, .044], .043, M.plastic, .037, 40)); // Sternrad der Sfera mit Lochspeichen und Nabenkappe
+  for (let i = 0; i < n; i++) { const a = A(plate(f, .03, m, .006, 3)); a.rotation.z = i / n * 6.2832 + .3; if (rim.stern) a.position.z = .02; sp.add(a); }
+  if (vorn && !scheibe?.trommel) { // Bremsscheibe links
     const b = scheibe || {}, r = b.r || .095, wave = b.wave ? .004 : 0, s = new THREE.Shape(reihe(160, i => { const a = i * 6.2832, q = r + wave * Math.sin(a * 10); return new THREE.Vector2(Math.cos(a) * q, Math.sin(a) * q); })); s.holes.push(new THREE.Path().absarc(0, 0, r - .032, 0, 6.2832, true));
     for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, q = r - .009 - (i % 2) * .011; s.holes.push(new THREE.Path().absarc(Math.cos(a) * q, Math.sin(a) * q, .0033, 0, 6.2832, true)); }
     const d = plate(s, .004, M.steel, .0004); d.position.z = -.062; g.add(d);
     const st = M.black; for (let i = 0; i < 6; i++) { if (b.floating) { const a = i * 1.0472 + .5236, x = Math.cos(a) * (r - .032), y = Math.sin(a) * (r - .032); g.add(rod([x, y, -.0555], [x, y, -.064], .0062, M.alu, .0062, 20)); } const o = box(r - .05, .013, .005, st, [Math.cos(i * 1.0472) * (r / 2 - .002), Math.sin(i * 1.0472) * (r / 2 - .002), -.059], [0, 0, i * 1.0472], .003); g.add(o); } g.add(rod([0, 0, -.052], [0, 0, -.064], .03, st, .03, 28));
-  } else g.add(rod([0, 0, .0], [0, 0, .062], .06, M.aluDark, .058, 40)); // Trommel
+  } else if (!vorn) g.add(rod([0, 0, .0], [0, 0, rim.stern ? .03 : .062], .06, M.aluDark, .058, 40)); // Trommel
   const bm = new THREE.MeshBasicMaterial({ color: new THREE.Color(rim.col).multiplyScalar(.6), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }), blur = own(mesh(new THREE.RingGeometry(.034, .152 - q, 48), bm), bm); blur.castShadow = blur.visible = false;
   g.add(sp, blur); g.userData = { blur, spokes: sp }; return g;
 }
@@ -268,8 +270,6 @@ const riss = (n, f) => { let t; return () => t ||= f(canvasTex(n, n, (c, w) => {
 const rippen = riss(512, map => std(0xd8101a, .16, .15, { map, emissive: 0x6a0206, emissiveIntensity: .5 }));
 const rueckstrahler = riss(256, map => std(0xe0121a, .22, .25, { map, emissive: 0x500003, emissiveIntensity: .4 }));
 
-// Das erste eigene Teil jeder Kategorie ist Serie
-export const serie = (slot, art) => { const l = Object.values(PARTS).filter(p => p.slot === slot && p.nur?.includes(art)); return l.find(p => p.nur === art) || l[0]; };
 export class Aerox extends Bike {
   mountOf(p) { return XMOUNT[p.slot]; }
   gauge(kmh, rpm) { super.gauge(kmh / 1.2, rpm); } // Tacho reicht bis 120

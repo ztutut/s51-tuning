@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { SLOTS, OPTIK, PARTS, START, GOALS, bySlot, fits, FARBEN, tintable, BIKES, forBike, loadSave, swapBike, ROLLER, FRESH } from './catalog.js';
+import { SLOTS, OPTIK, PARTS, START, GOALS, bySlot, fits, FARBEN, tintable, BIKES, forBike, loadSave, swapBike, ROLLER, FRESH, messlohn, serie } from './catalog.js';
 import { setup, measured, toPS, summarize, de } from './engine.js';
 import { Bike } from './bike.js';
 import { Schwalbe } from './schwalbe.js';
 import { Aerox } from './aerox.js';
 import { Zip } from './zip.js';
 import { Vespa } from './vespa.js';
+import { Sfera } from './sfera.js';
 import { Strecke } from './strecke.js';
 import { STRASSEN, stelle, zurStrasse } from './wege.js';
 import { Fahrer } from './fahrer.js';
@@ -26,7 +27,7 @@ let S = structuredClone(START);
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o) S = loadSave(o); } catch { /* privater Modus: Spiel läuft ohne Speichern */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* s. o. */ } };
 const slots = () => SLOTS.filter(s => forBike(s, S.bike));
-const parts = s => bySlot(s).filter(p => forBike(p, S.bike)).sort((a, b) => (b.nur === S.bike) - (a.nur === S.bike)); // eigene Teile zuerst
+const parts = s => { const st = ROLLER.includes(S.bike) && serie(s, S.bike), eigen = p => (p === st) * 2 + (p.nur === S.bike || p.nur === S.bike + ' sfera'); return bySlot(s).filter(p => forBike(p, S.bike)).sort((a, b) => eigen(b) - eigen(a)); }; // Serienteil und eigene Teile zuerst
 const has = id => !PARTS[id].price || S.owned.includes(id);
 const installed = id => Object.values(S.build).includes(id) || Object.values(S.optik).includes(id) || S.anbau.includes(id);
 
@@ -167,7 +168,7 @@ function render(top) {
 
 // ---------- Fahrzeugwahl ----------
 const bikes = {};
-const bau = id => new ({ schwalbe: Schwalbe, aerox: Aerox, zip: Zip, vespa: Vespa }[id] || Bike)();
+const bau = id => new ({ schwalbe: Schwalbe, aerox: Aerox, zip: Zip, sfera: Sfera, vespa: Vespa }[id] || Bike)();
 function mount() {
   const old = bike; bike = bikes[S.bike] ||= bau(S.bike);
   if (old && old !== bike) { bike.root.position.copy(old.root.position); bike.legs.visible = old.legs.visible; scene.remove(old.root); }
@@ -254,7 +255,7 @@ function pOptik() {
 const DIAL = {
   jet: { name: 'Hauptdüse', min: 30, max: 240, step: 1, f: v => v, unit: '', help: () => `Faustregel für deinen ${PARTS[S.build.vergaser].d}er Vergaser: etwa ${Math.round(70 * (PARTS[S.build.vergaser].d / 16) ** 1.3)}. Offener Filter und Reso brauchen mehr.` },
   timing: { name: 'Zündzeitpunkt', min: 1, max: 2.6, step: .05, f: v => de(v, 2), unit: ' mm vor OT', help: () => 'Serie sind 1,80 mm. Mehr Verdichtung und Drehzahl wollen weniger. Zu früh macht heiß.' },
-  gewicht: { nur: 'aerox zip', name: 'Variogewichte', min: 2.5, max: 9, step: .25, f: v => de(v, 2), unit: ' g', help: () => { const e = setup(S.build, S.tune), n = x => (Math.round(x / 100) * 100).toLocaleString('de-DE'); return `Die Variomatik regelt bei ${n(e.regel)} U/min, seine beste Leistung hat der Motor bei etwa ${n(e.rp)}. Leichtere Gewichte heben die Drehzahl an.`; } },
+  gewicht: { nur: 'aerox zip sfera', name: 'Variogewichte', min: 2.5, max: 9, step: .25, f: v => de(v, 2), unit: ' g', help: () => { const e = setup(S.build, S.tune), n = x => (Math.round(x / 100) * 100).toLocaleString('de-DE'); return `Die Variomatik regelt bei ${n(e.regel)} U/min, seine beste Leistung hat der Motor bei etwa ${n(e.rp)}. Leichtere Gewichte heben die Drehzahl an.`; } },
   ritzel: { nur: 's51 schwalbe', name: 'Ritzel', min: 13, max: 20, step: 1, f: v => v, unit: ' Zähne', help: () => `Im 4. Gang ${Math.round(setup(S.build, S.tune).kmh(PARTS[S.build.zylinder].rpm))} km/h bei ${PARTS[S.build.zylinder].rpm.toLocaleString('de-DE')} U/min. Mehr Zähne geben mehr Endtempo, wenn die Leistung reicht.` },
 };
 function pTune() {
@@ -480,7 +481,7 @@ function stopEngine() { snd.engineStop(); run.phase = 'aus'; run.on = run.gas = 
 async function finish() {
   run.gas = false; run.phase = 'auslauf';
   const r = summarize(run.e, run.pts, S.tune); r.pts = run.pts; run.res = r;
-  const pay = [['Messfahrt', 25]];
+  const pay = [[`Messfahrt mit ${de(r.ps)} PS`, messlohn(r.ps)]];
   if (r.ps > S.best + .05) { pay.push(['Neuer Bestwert', Math.max(5, Math.round((r.ps - S.best) * 35))]); S.best = r.ps; }
   pay.push(...neueZiele(r));
   S.money += pay.reduce((a, p) => a + p[1], 0); r.pay = pay;
@@ -502,7 +503,7 @@ function smoke(dt, rate) {
   puffT += dt * rate * 26;
   for (const s of puffs) {
     const u = s.userData; u.a += dt;
-    if (u.a > 1.3) { s.visible = false; if (puffT < 1) continue; puffT = 0; u.a = 0; s.visible = true; (F ? welt.scene : scene).add(s); const l = PARTS[S.build.auspuff].look, [ex, ey] = S.bike === 'vespa' ? l.type === 'reso' ? [.33, .238] : [-.07, .122] : S.bike === 'zip' ? l.type === 'reso' ? [-.232, .332] : l.topf === 'zip' ? [.2, .355] : [.11, .433] : S.bike === 'aerox' ? l.type === 'reso' ? [-.232, .374] : [.11, .475] : l.type === 'reso' && S.bike === 'schwalbe' ? [.36, .255] : l.high ? [.33, .555] : l.type === 'reso' ? [.37, .42] : [.29, .213]; bike.root.localToWorld(s.position.set(-ex, ey, l.high ? .207 : S.bike === 'vespa' ? -.158 : ROLLER.includes(S.bike) ? .22 : .17)); const w = F ? lage.rotation.y : 0, vx = -.7 - Math.random() * .5 - rate; u.v = [vx * Math.cos(w), .1 + Math.random() * .25, -vx * Math.sin(w) + (Math.random() - .5) * .25]; u.o = .1 + rate * .14; }
+    if (u.a > 1.3) { s.visible = false; if (puffT < 1) continue; puffT = 0; u.a = 0; s.visible = true; (F ? welt.scene : scene).add(s); const l = PARTS[S.build.auspuff].look, [ex, ey] = S.bike === 'vespa' ? l.type === 'reso' ? [.33, .238] : [-.07, .122] : S.bike === 'zip' || S.bike === 'sfera' ? l.type === 'reso' ? [-.232, .332] : l.topf === 'sfera' ? [.215, .275] : l.topf === 'zip' ? [.2, .355] : [.11, .433] : S.bike === 'aerox' ? l.type === 'reso' ? [-.232, .374] : [.11, .475] : l.type === 'reso' && S.bike === 'schwalbe' ? [.36, .255] : l.high ? [.33, .555] : l.type === 'reso' ? [.37, .42] : [.29, .213]; bike.root.localToWorld(s.position.set(-ex, ey, l.high ? .207 : S.bike === 'vespa' ? -.158 : ROLLER.includes(S.bike) ? .22 : .17)); const w = F ? lage.rotation.y : 0, vx = -.7 - Math.random() * .5 - rate; u.v = [vx * Math.cos(w), .1 + Math.random() * .25, -vx * Math.sin(w) + (Math.random() - .5) * .25]; u.o = .1 + rate * .14; }
     s.position.x += u.v[0] * dt; s.position.y += u.v[1] * dt; s.position.z += u.v[2] * dt; s.scale.setScalar(.06 + u.a * .4); s.material.opacity = u.o * (1 - u.a / 1.3);
   }
   if (puffT > 1) puffT = 1;
@@ -679,7 +680,7 @@ $('nende').addEventListener('click', () => { netz.trenne(); stand('Du hast den R
 // ---------- Ziele ----------
 $('goalsBtn').addEventListener('click', () => {
   $('goalList').innerHTML = `<div class="row"><h2 id="gh">Ziele</h2><button class="sec" id="closeG">Schließen</button></div>` + GOALS.map(g => `<div class="goal ${S.goals.includes(g.id) ? 'ok' : ''}"><h3>${g.name}</h3><span class="price">${S.goals.includes(g.id) ? 'Geschafft' : euro(g.pay)}</span><p>${g.text}</p></div>`).join('') +
-    '<p class="mute" style="padding-top:10px">Jede Messung bringt 25 €, jeder neue Bestwert 35 € pro PS.</p><div class="act"><button class="sec" id="reset">Spielstand löschen</button></div>' +
+    '<p class="mute" style="padding-top:10px">Je mehr PS, desto mehr Geld: Jede Messung bringt 10 € und dazu 5 € pro PS. Jedes PS über deinem Bestwert bringt einmalig weitere 35 €.</p><div class="act"><button class="sec" id="reset">Spielstand löschen</button></div>' +
     '<p class="mute" style="padding-top:14px;font-size:13px">Motorklang aus echten Aufnahmen, geschnitten und gefiltert: <a href="https://commons.wikimedia.org/wiki/File:WWS_MotorcycleTOMOSD7.ogg" target="_blank" rel="noopener">Tomos D7</a> und <a href="https://commons.wikimedia.org/wiki/File:WWS_MotorcycleTOMOSColibrispecialD-3.ogg" target="_blank" rel="noopener">Tomos Colibri D-3</a>, Work With Sounds / Technical Museum of Slovenia, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Jawa250_motorbike_exhaust_sound.ogg" target="_blank" rel="noopener">Jawa 250</a>, Viktor Khodyeyev, gemeinfrei.</p>';
   $('goals').showModal();
 });

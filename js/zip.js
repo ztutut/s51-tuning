@@ -1,14 +1,14 @@
 // Piaggio Zip Typ 1 (Fast Rider, 1996 bis 2000): luftgekühlter Zweitakter, Räder mit 10 Zoll.
 // Seitenlinien aus dem Museumsfoto auf Wikimedia Commons abgenommen, Maßstab: Radstand 1200 mm. Motor und Schwinge teilt sie sich mit der Aerox.
 import * as THREE from 'three';
-import { PARTS } from './catalog.js';
+import { PARTS, serie } from './catalog.js';
 import { V, mesh, group, rod, tube, varTube, shape, plate, rrect, box, loft, haut, net, latheZ, guard, canvasTex, bake, curve } from './geo.js';
 import { BUILD, M, std, ano, lac, own, script, plateMat, grain } from './bike.js';
-import { Aerox, XBUILD, XMOUNT, LENKER, rad, serie, carbon, dop, reihe, weich, paar } from './aerox.js';
+import { Aerox, XBUILD, XMOUNT, LENKER, rad, carbon, dop, reihe, weich, paar } from './aerox.js';
 
 const VR = [1.2, .207], HR = [0, .207], TIEF = .042, LAGER = [.46, .35]; // TIEF: so viel sitzt der Triebsatz tiefer als in der Aerox
 const gabel = y => VR[0] + .005 - .46 * (y - VR[1]);
-const mix = (a, b, t) => a + (b - a) * t;
+export const mix = (a, b, t) => a + (b - a) * t;
 
 // Querschnitte [Lauf, x, y, z, ...] der rechten Seite
 // Beinschild: Mitte, Falz, Schulter, Flanke, Hinterkante; Lauf von oben nach unten
@@ -84,12 +84,17 @@ export const ZBUILD = {
 };
 
 export class Zip extends Aerox {
+  // Abweichungen der Unterklasse: Art der Teile, Versatz von Gabel und Lenker nach vorn, Spiegelfuß [x, y, z, hoch, außen]
+  get art() { return 'zip'; }
+  get dx() { return 0; }
+  get fuss() { return [.79, 1.085, .175, .12, .115]; }
   mountOf(p) {
     const m = XMOUNT[p.slot], t = ([x, y, z]) => [x, y - TIEF, z];
     return { ...m, at: t(m.at), bolts: m.bolts.map(t), ghost: ['zylinder', 'kopf', 'zuendung'].includes(p.slot) ? [...m.ghost, 'haube', 'deckelR'] : m.ghost };
   }
   gauge(kmh) { if (this.needles[0]) this.needles[0].rotation.y = Math.PI * (.5 - Math.min(kmh, 84) / 80); } // Fächertacho bis 80
-  setPart(slot, id) { return this.put(slot, XMOUNT[slot].put(bake(ZBUILD[slot](PARTS[id], this.topf)), PARTS[id]), this.trieb); }
+  bauteil(slot, p) { return ZBUILD[slot](p, this.topf); }
+  setPart(slot, id) { return this.put(slot, XMOUNT[slot].put(bake(this.bauteil(slot, PARTS[id])), PARTS[id]), this.trieb); }
 
   fixed() {
     const b = this.body, k = M.black, L = this.lid = group(), T = this.trieb = group(), add = (...x) => b.add(...x), u = dop(M.plastic.clone());
@@ -127,35 +132,42 @@ export class Zip extends Aerox {
     L.add(net((x, v) => { const q = [mix(-.03, -.066, 1 - Math.abs(x * 2 - 1)), .752, (x * 2 - 1) * .108]; return [mix(q[0], .06, v), mix(q[1], .73, v), q[2]]; }, 20, 4, mv)); // Deck hinter der Sitzbank
     add(L);
 
-    // Triebsatz mit Gebläsehaube
-    this.motorblock(T);
-    T.add(box(.05, .05, .045, k, [.27, .425, .02]), guard(HR[0], .249, .236, 28, 142, .11, dop(M.plastic.clone())));
-    const H = group(loft([[.372, .325, .1, .1, 4], [.38, .328, .142, .142, 5], [.45, .33, .142, .142, 5], [.505, .335, .13, .13, 5], [.515, .335, .11, .11, 4]], M.plastic, { nx: 20, nt: 40 }), rod([.44, .4, 0], [.44, .406, 0], .012, k, .012, 20)); this.put('haube', H, T); add(T);
+    this.triebsatz(T);
     this.legs.position.y = 0; bake(b, [L, T, this.legs, this.boden]); bake(L); bake(T, [this.kick, this.slots.haube]); bake(this.kick); bake(this.legs);
   }
+  // Triebsatz mit Gebläsehaube
+  triebsatz(T) {
+    const k = M.black; this.motorblock(T);
+    T.add(box(.05, .05, .045, k, [.27, .425, .02]), guard(HR[0], .249, .236, 28, 142, .11, dop(M.plastic.clone())));
+    const H = group(loft([[.372, .325, .1, .1, 4], [.38, .328, .142, .142, 5], [.45, .33, .142, .142, 5], [.505, .335, .13, .13, 5], [.515, .335, .11, .11, 4]], M.plastic, { nx: 20, nt: 40 }), rod([.44, .4, 0], [.44, .406, 0], .012, k, .012, 20)); this.put('haube', H, T); this.body.add(T);
+  }
 
-  shake(amp, t) { super.shake(amp, t); const [v, h] = this.tief || [0, 0]; this.body.rotation.z = -Math.atan((v - h) / VR[0]); }
+  shake(amp, t) { super.shake(amp, t); const [v, h] = this.tief || [0, 0]; this.body.rotation.z = -Math.atan((v - h) / (VR[0] + this.dx)); }
 
   style(o, anbau) {
     const key = JSON.stringify([o, anbau, this.farbe]); if (key === this.styleKey) return; this.styleKey = key;
-    const P = k => PARTS[anbau.find(id => PARTS[id]?.slot === k)] || PARTS[o[k]] || serie(k, 'zip'), l = P('lack'), pl = this.paintPlain;
+    const P = k => PARTS[anbau.find(id => PARTS[id]?.slot === k)] || PARTS[o[k]] || serie(k, this.art), l = P('lack'), pl = this.paintPlain;
     pl.metalness = l.metal ? .5 : 0; pl.roughness = l.matt ? .62 : .3; pl.clearcoat = l.matt ? 0 : 1; pl.color.set(l.col);
     this.topfAn(P('xesd'));
     const reif = P('xreifen').look, rim = { ...this.felge(P), ring: P('xring').look, zoll: 10 };
-    this.put('vr', rad(rim, reif.hinten ? { tread: 'road' } : reif, true, P('xbremse').look), this.root); this.put('hr', rad(rim, reif, false), this.root); this.slots.vr.position.set(...VR, 0); this.slots.hr.position.set(...HR, 0);
+    this.put('vr', rad(rim, reif.hinten ? { tread: 'road' } : reif, true, P('xbremse').look), this.root); this.put('hr', rad(rim, reif, false), this.root); this.slots.vr.position.set(VR[0] + this.dx, VR[1], 0); this.slots.hr.position.set(...HR, 0);
     this.chassis(P); this.bars(P, anbau); this.seat(P('xsitz')); this.rear(P, anbau);
   }
 
-  // Gabel mit Bremssattel und Kotflügel, Federbein, Höherlegung, Lüfter- und Variodeckel
-  chassis(P) {
-    const dp = P('xdaempfer'), dl = dp.look || {}, bl = P('xbremse').look, ho = P('xhoch'), k = M.black, hm = (dl.mm || 0) / 1000 - (ho.look ? .035 : 0), a = this.tief = [0, hm], F = (y, z) => [gabel(y), y, z], y0 = VR[1];
-    const g = group(rod([VR[0], y0, -.115], [VR[0], y0, .115], .008, M.steel));
+  // Gabel mit Bremssattel und Kotflügel
+  vorn(P) {
+    const k = M.black, bl = P('xbremse').look, F = (y, z) => [gabel(y), y, z], y0 = VR[1], g = group(rod([VR[0], y0, -.115], [VR[0], y0, .115], .008, M.steel));
     for (const s of [-1, 1]) {
       const z = s * .084; g.add(rod(F(y0 - .024, z), F(y0 + .035, z), .02, M.silver, .0205, 28), rod(F(y0 + .035, z), F(y0 + .2, z), .0185, M.silver, .0185, 28), rod(F(y0 + .19, z), F(y0 + .205, z), .021, k, .018, 24), rod(F(y0 + .2, z), F(.55, z), .0145, M.steel, .0145, 24), rod([VR[0], y0, s * .1], [VR[0], y0, s * .113], .0105, M.steel, .0105, 6));
     }
     const bx = bl.r - .018, sat = group(box(.04, .062, .028, M.silver, null, null, .01), rod([0, .012, -.015], [0, .012, -.019], .012, M.steel, .012, 24), box(.018, .085, .008, M.silver, [.01, -.008, .014])); sat.position.set(VR[0] - bx, y0 + .036, -.068); sat.rotation.z = .5; g.add(sat);
     g.add(tube([[VR[0] - bx, y0 + .065, -.085], [1.105, .36, -.115], [1.07, .5, -.08]], .004, k, 24), tube([[VR[0], y0, .105], [1.15, y0 + .02, .122], [1.09, .34, .115], [1.06, .5, .06]], .0042, k, 30)); // Bremsleitung, Tachowelle
     const fp = P('xfender'); if (fp.look !== 'none') { const m = dop((this.farbe?.[fp.id] == null ? this.paintPlain : lac(this.farbe[fp.id])).clone()); g.add(own(group(...paar(s => net(haut(NASE, s), 24, 40, m)), ...paar(s => { const h = haut(NASE, s); return tube(reihe(40, i => h(i, 1)), .0028, m, 60); })), m)); }
+    return g;
+  }
+  // Federbein, Höherlegung, Lüfter- und Variodeckel
+  chassis(P) {
+    const dp = P('xdaempfer'), dl = dp.look || {}, ho = P('xhoch'), k = M.black, hm = (dl.mm || 0) / 1000 - (ho.look ? .035 : 0), g = this.vorn(P); this.tief = [0, hm];
     // Schwinge dreht mit
     const T = this.trieb, dreh = -Math.asin(hm / LAGER[0]); T.rotation.z = dreh; T.position.set(LAGER[0], LAGER[1], 0).sub(V(...LAGER).applyAxisAngle(V(0, 0, 1), dreh)); T.position.y -= TIEF;
     const lo = [-.03, .33 + hm, -.12]; if (ho.look) { const m = this.tint(ho.id, ano(ho.look.col), ano), q = group(own(plate(shape([[-.024, -.02], [.026, -.02], [.026, .04], [.012, .056], [-.018, .05]]), .05, m, .004, 3), m), rod([0, 0, -.03], [0, 0, .03], .009, M.steel, .009, 6)); q.position.set(...lo); lo[1] += .035; g.add(q); if (ho.look.logo) { const e = script('STR8', .034, .0085, '#e6e7e8'); e.position.set(-.028, .338 + hm, -.1455); e.rotation.y = Math.PI; g.add(e); } }
@@ -175,33 +187,36 @@ export class Zip extends Aerox {
     const bm = !bar ? k : lp.bar.carbon ? carbon(10) : this.tint(lp.id, ano(lp.bar.col), ano), hebel = s => { const q = curve(pts(s)); return q.getPointAt(1 - .165 / q.getLength()); }, sp = P('xspiegel');
     this.grips(g, pts, anbau, bm);
     if (!sp.look) { const sm = this.tint(sp.id, M.plastic); for (const s of [-1, 1]) { // Serienspiegel: Stiel nach außen, tropfenförmiger Kopf
-      const b = bar ? hebel(s) : V(.79, 1.085, s * .175), e = [b.x + .02, b.y + .12, s * (Math.abs(b.z) + .115)], q = group(), kopf = mesh(new THREE.SphereGeometry(1, 32, 20, Math.PI / 2, Math.PI), sm), glas = (m, x, w, h) => { const o = mesh(new THREE.CircleGeometry(1, 40), m, [x, 0, 0], [0, -Math.PI / 2, 0]); o.scale.set(w, h, 1); return o; };
+      const f = this.fuss, b = bar ? hebel(s) : V(f[0], f[1], s * f[2]), e = [b.x + .02, b.y + f[3], s * (Math.abs(b.z) + f[4])], q = group(), kopf = mesh(new THREE.SphereGeometry(1, 32, 20, Math.PI / 2, Math.PI), sm), glas = (m, x, w, h) => { const o = mesh(new THREE.CircleGeometry(1, 40), m, [x, 0, 0], [0, -Math.PI / 2, 0]); o.scale.set(w, h, 1); return o; };
       kopf.scale.set(.032, .047, .07); q.add(kopf, glas(sm, 0, .07, .047), glas(M.chrome, -.0012, .064, .042)); q.position.set(e[0], e[1] + .02, e[2] + s * .045); q.rotation.set(-s * .15, s * .15, 0);
       g.add(q, rod(b, [b.x + .002, b.y + .028, b.z], .012, M.rubber, .008, 20), tube([[b.x, b.y + .02, b.z], [b.x + .006, b.y + .07, b.z + s * .02], [e[0], e[1] - .015, e[2] - s * .035], [e[0] + .006, e[1] + .01, e[2] + s * .02]], .0058, sm, 40)); } }
     this.spiegel(g, sp, pts, hebel, bar); this.needles = [];
     if (bar) this.offen(g, bar, lp, bm, pts, hebel, P('xvorbau'));
-    else { // Schale: vorn Lack, hinten schwarz; die Lampe ist ausgeschnitten
-      const p = this.paintPlain, ab = 1 / 9, bis = 6.35 / 9, alt = P('xlicht').look;
-      for (const s of [1, -1]) {
-        const h = haut(KOPF, s), v0 = net((x, v) => h(x, mix(ab * 1.02, bis, v)), 90, 90, p), a = v0.geometry, ix = a.index.array, neu = [], drin = i => { const j = i % 91, r = Math.floor(i / 91); return this.lampe(j / 90, mix(ab * 1.02, bis, r / 90), alt); };
-        for (let i = 0; i < ix.length; i += 3) if (![0, 1, 2].every(n => drin(ix[i + n]))) neu.push(ix[i], ix[i + 1], ix[i + 2]); a.setIndex(neu);
-        g.add(v0, net((x, v) => { const t = mix(bis, 10 / 9 + .002, v); return h(x, t > 1 ? t - 1 : t); }, 50, 40, u), tube(reihe(50, x => h(x, bis)), .0016, k, 60));
-        g.add(net((x, v) => { const q = h(1, v), m = [.777, 1.047, s * .205]; return [mix(m[0], q[0], x), mix(m[1], q[1], x), q[2] - s * .004 * (1 - x)]; }, 4, 40, k)); // Stirnseite am Griff
-        const e = h(.8, .72), m = lac(s < 0 ? 0xe8c020 : 0xc4181c); g.add(box(.034, .01, .03, k, [e[0], e[1] + .003, e[2]], [0, 0, -.1], .003), box(.012, .006, .012, m, [e[0] - .006, e[1] + .01, e[2]], [0, 0, -.1], .002)); // Schalter
-      }
-      g.add(rod([.866, .9, 0], [.872, .955, 0], .034, k, .04, 32));
-      // Tacho: flacher Fächer unter klarem Glas
-      const D = (x, v, d) => { const s = x < .5 ? -1 : 1, q = haut(KOPF, s)(Math.abs(x * 2 - 1) * .52, mix(6.42, 7, v) / 9); return [q[0], q[1] + d, q[2]]; }, uhr = dop(tachoMat()), o = net((x, v) => D(x, v, .0012), 40, 10, uhr), uv = []; for (let i = 0; i <= 10; i++) for (let j = 0; j <= 40; j++) uv.push(j / 40, 1 - i / 10); o.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.add(o, net((x, v) => D(x, v, .003 + .006 * Math.sin(Math.PI * v) * Math.sin(Math.PI * x)), 40, 10, dop(M.glass.clone())));
-      const n = group(box(.044, .0012, .0018, M.red, [.022, 0, 0], null, .0004), rod([0, -.001, 0], [0, .0015, 0], .0045, k, .004, 16)), w = group(n), q = D(.5, .87, .0035), f = D(.5, .1, .0035); w.position.set(...q); w.rotation.z = Math.atan2(f[1] - q[1], f[0] - q[0]); w.scale.x = .68; this.needles.push(n); g.add(w);
-    }
-    this.leuchte(g, P('xlicht').look, bar);
+    else this.schale(g, P);
+    this.leuchte(g, P, bar);
     for (const s of [-1, 1]) { const b = hebel(s); if (bar) g.add(tube([[b.x + .018, b.y - .004, b.z - s * .018], [b.x + .05, b.y - .02, b.z - s * .05], [.9, .99, s * .05], [.885, .9, s * .03]], .0036, k, 40)); }
-    this.put('lenker', g); this.gauge(0);
+    this.put('lenker', g); g.position.x = this.dx; this.gauge(0);
+  }
+  // Schale: vorn Lack, hinten schwarz; die Lampe ist ausgeschnitten
+  schale(g, P) {
+    const p = this.paintPlain, k = M.black, u = dop(M.plastic.clone()), ab = 1 / 9, bis = 6.35 / 9, alt = P('xlicht').look;
+    for (const s of [1, -1]) {
+      const h = haut(KOPF, s), v0 = net((x, v) => h(x, mix(ab * 1.02, bis, v)), 90, 90, p), a = v0.geometry, ix = a.index.array, neu = [], drin = i => { const j = i % 91, r = Math.floor(i / 91); return this.lampe(j / 90, mix(ab * 1.02, bis, r / 90), alt); };
+      for (let i = 0; i < ix.length; i += 3) if (![0, 1, 2].every(n => drin(ix[i + n]))) neu.push(ix[i], ix[i + 1], ix[i + 2]); a.setIndex(neu);
+      g.add(v0, net((x, v) => { const t = mix(bis, 10 / 9 + .002, v); return h(x, t > 1 ? t - 1 : t); }, 50, 40, u), tube(reihe(50, x => h(x, bis)), .0016, k, 60));
+      g.add(net((x, v) => { const q = h(1, v), m = [.777, 1.047, s * .205]; return [mix(m[0], q[0], x), mix(m[1], q[1], x), q[2] - s * .004 * (1 - x)]; }, 4, 40, k)); // Stirnseite am Griff
+      const e = h(.8, .72), m = lac(s < 0 ? 0xe8c020 : 0xc4181c); g.add(box(.034, .01, .03, k, [e[0], e[1] + .003, e[2]], [0, 0, -.1], .003), box(.012, .006, .012, m, [e[0] - .006, e[1] + .01, e[2]], [0, 0, -.1], .002)); // Schalter
+    }
+    g.add(rod([.866, .9, 0], [.872, .955, 0], .034, k, .04, 32));
+    // Tacho: flacher Fächer unter klarem Glas
+    const D = (x, v, d) => { const s = x < .5 ? -1 : 1, q = haut(KOPF, s)(Math.abs(x * 2 - 1) * .52, mix(6.42, 7, v) / 9); return [q[0], q[1] + d, q[2]]; }, uhr = dop(tachoMat()), o = net((x, v) => D(x, v, .0012), 40, 10, uhr), uv = []; for (let i = 0; i <= 10; i++) for (let j = 0; j <= 40; j++) uv.push(j / 40, 1 - i / 10); o.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.add(o, net((x, v) => D(x, v, .003 + .006 * Math.sin(Math.PI * v) * Math.sin(Math.PI * x)), 40, 10, dop(M.glass.clone())));
+    const n = group(box(.044, .0012, .0018, M.red, [.022, 0, 0], null, .0004), rod([0, -.001, 0], [0, .0015, 0], .0045, k, .004, 16)), w = group(n), q = D(.5, .87, .0035), f = D(.5, .1, .0035); w.position.set(...q); w.rotation.z = Math.atan2(f[1] - q[1], f[0] - q[0]); w.scale.x = .68; this.needles.push(n); g.add(w);
   }
   // Umriss des Scheinwerfers auf der Schale: Fast Rider mit Kerbe oben, ältere Zip als Trapez
   lampe(q, v, alt) { const [u, o] = this.kante(q, alt), l = alt ? .465 : .47; return q < l && v * 9 > u && v * 9 < o; }
   kante(q, alt) { const e = weich(.4, .47, q); return alt ? [2.0 + .5 * e, 4.05 - .3 * e] : [1.92 + .75 * e * e, 3.42 + .72 * weich(.1, .22, q) - .45 * e]; }
-  leuchte(g, alt, bar) {
+  leuchte(g, P, bar) {
+    const alt = P('xlicht').look;
     const at = d => (x, v) => { const s = x < .5 ? -1 : 1, q = Math.abs(x * 2 - 1) * .468, [u, o] = this.kante(q, alt), e = haut(KOPF, s)(q, mix(u, o, v) / 9), t = d(Math.abs(x * 2 - 1), v); return [e[0] + t, e[1], e[2]]; };
     const sm = dop(std(0xe3e7ea, .96, .14)), gl = dop(M.glass.clone()), rl = std(0xffffff, 0, .3, { transparent: true, opacity: .4 }); gl.opacity = .2;
     g.add(own(net(at((q, v) => -.006 - .036 * (1 - (q * .96) ** 4) * Math.sin(Math.PI * mix(.08, .92, v)) ** .6), 70, 30, sm), sm), own(net(at((q, v) => .002 + .003 * Math.sin(Math.PI * v)), 70, 16, gl), gl));
@@ -244,7 +259,7 @@ export class Zip extends Aerox {
       g.add(net((x, v) => { const q = K.getPointAt(mix(.2, .5, v)); return [q.x + .012 * v, q.y - .008, mix(-1, 1, x) * Math.max(0, q.z - .008)]; }, 8, 24, dop(M.plastic.clone())));
     }
     // Aufkleber: Piaggio-Sechseck, PIAGGIO über dem Lufteinlass, Zip-Schriftzug
-    const dl = P('xdekor').look, bild = (at, t, vorne) => { const m = std(0xffffff, .1, .4, { map: t, transparent: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }), o = net(at, 24, 8, m), uv = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 24; j++) uv.push(j / 24, 1 - i / 8); o.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.castShadow = false; return own(o, m); };
+    const dl = P('xdekor').look;
     const vorn = (t0, t1, z) => (x, v) => { const y = (x * 2 - 1) * -z, q = S1(mix(t0, t1, v), Math.min(.3, Math.abs(y) / .3)); return [q[0] + .0016, q[1] + .0006, y]; };
     const F = group(bild(vorn(.1, .185, .0165), sechseck()), bild(vorn(.685, .725, .038), wort('PIAGGIO', l => l > .5 ? '#1a1b1d' : '#c9ccce', this.paintPlain.color)), this._v[1], this._v[-1]);
     if (dl !== 'none') {
@@ -258,10 +273,12 @@ export class Zip extends Aerox {
   }
 }
 
+// Aufkleber auf der Fläche at(u, v)
+export const bild = (at, t) => { const m = std(0xffffff, .1, .4, { map: t, transparent: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }), o = net(at, 24, 8, m), uv = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 24; j++) uv.push(j / 24, 1 - i / 8); o.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.castShadow = false; return own(o, m); };
 let _t, _s; const _z = {}, _w = {};
 // Tacho: Fächer von 0 bis 80, vom Fahrer aus gelesen
-const tachoMat = () => _t ||= std(0xffffff, .1, .5, { map: canvasTex(640, 160, (c, w, h) => { c.fillStyle = '#17191b'; c.fillRect(0, 0, w, h); c.strokeStyle = c.fillStyle = '#f2f2ec'; c.lineWidth = 4; c.font = '600 26px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const P = (a, r) => [w / 2 - Math.cos(a) * r, 140 - Math.sin(a) * r * .68]; for (let i = 0; i <= 16; i++) { const a = Math.PI * i / 16; c.beginPath(); c.moveTo(...P(a, i % 2 ? 176 : 164)); c.lineTo(...P(a, 190)); c.stroke(); if (!(i % 4)) c.fillText(i * 5, ...P(a, 140)); } c.fillText('km/h', w / 2, 96); for (const [x, f] of [[60, '#3f9a4c'], [w - 60, '#d8a51e']]) { c.fillStyle = f; c.beginPath(); c.arc(x, 110, 11, 0, 7); c.fill(); } }) });
-const sechseck = () => canvasTex(128, 128, (c, w) => { const p = r => { c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r); } c.closePath(); }; p(62); c.fillStyle = '#e9ecee'; c.fill(); p(54); c.fillStyle = '#1f66b0'; c.fill(); c.strokeStyle = '#f2f4f5'; c.lineWidth = 9; c.lineCap = 'round'; c.stroke(new Path2D('M50 88V46C50 34 78 34 78 52S58 72 50 66M50 88C36 84 34 66 50 60')); });
+export const tachoMat = () => _t ||= std(0xffffff, .1, .5, { map: canvasTex(640, 160, (c, w, h) => { c.fillStyle = '#17191b'; c.fillRect(0, 0, w, h); c.strokeStyle = c.fillStyle = '#f2f2ec'; c.lineWidth = 4; c.font = '600 26px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const P = (a, r) => [w / 2 - Math.cos(a) * r, 140 - Math.sin(a) * r * .68]; for (let i = 0; i <= 16; i++) { const a = Math.PI * i / 16; c.beginPath(); c.moveTo(...P(a, i % 2 ? 176 : 164)); c.lineTo(...P(a, 190)); c.stroke(); if (!(i % 4)) c.fillText(i * 5, ...P(a, 140)); } c.fillText('km/h', w / 2, 96); for (const [x, f] of [[60, '#3f9a4c'], [w - 60, '#d8a51e']]) { c.fillStyle = f; c.beginPath(); c.arc(x, 110, 11, 0, 7); c.fill(); } }) });
+export const sechseck = () => canvasTex(128, 128, (c, w) => { const p = r => { c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r); } c.closePath(); }; p(62); c.fillStyle = '#e9ecee'; c.fill(); p(54); c.fillStyle = '#1f66b0'; c.fill(); c.strokeStyle = '#f2f4f5'; c.lineWidth = 9; c.lineCap = 'round'; c.stroke(new Path2D('M50 88V46C50 34 78 34 78 52S58 72 50 66M50 88C36 84 34 66 50 60')); });
 const wort = (t, f, col) => canvasTex(256, 64, (c, w, h) => { c.fillStyle = f(col.getHSL({}).l); c.font = '700 54px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(w / 2, h / 2 + 3); c.scale(1.35, 1); c.fillText(t, 0, 0); c.restore(); });
 // Schriftzüge der ersten Serie, mit rundem Pinselstrich gezeichnet; spiegel: Karos laufen immer nach hinten
 const schriftzug = (art, spiegel) => canvasTex(1024, 256, (c, w, h) => {
