@@ -117,7 +117,8 @@ export const motor = {
 };
 export const optik = {
   lack: [
-    { id: 'bel0', name: 'Beta Rot', col: 0xf03810, price: 0, metal: 0, swatch: 1 },
+    { id: 'bel0', name: 'Beta Rot (2022)', col: 0xcc0c06, price: 0, metal: 0, swatch: 1, sitz: '#c01008' },
+    { id: 'bel3', name: 'Weiß / Rot (2022)', col: 0xeceeef, price: 0, metal: 0, swatch: 1, sitz: '#c01008' },
     { id: 'bel1', name: 'Schwarz (Sport)', col: 0x1b1c1f, price: 0, metal: 0, swatch: 1 },
     { id: 'bel2', name: 'Anthrazit (X Edition)', col: 0x4c5053, price: 0, metal: 1, swatch: 1 },
     { id: 'sa109343', brand: 'Polisport', name: 'Plastiksatz schwarz', col: 0x151617, price: 97, metal: 0, swatch: 1 },
@@ -134,7 +135,7 @@ export const optik = {
     { id: 'sa280799', brand: 'Stage6', name: 'Dekor-Kit schwarz', price: 154, look: { typ: 's6', a: '#4a4e52' } },
   ],
   xfelgen: [
-    { id: 'bew0', name: 'Enduro: Speichenräder 21 / 18 Zoll', price: 0, look: { rim: 0x151617 } },
+    { id: 'bew0', name: 'Enduro: Speichenräder 21 / 18 Zoll', price: 0, look: { rim: 0x9da0a3 } },
     { id: 'bew1', name: 'Motard: Gussräder 17 Zoll', price: 0, look: { rim: 0x151617, guss: 1 } },
   ],
   xlenker: [
@@ -175,7 +176,7 @@ export const optik = {
     { id: 'sa109691', brand: 'Polisport', name: 'Hammer schwarz', price: 14, look: { col: 0x1a1b1d } },
   ],
   bspeich: [
-    { id: 'bes1', name: 'Speichen schwarz', price: 0 },
+    { id: 'bes1', name: 'Speichen Serie', price: 0 },
     { id: 'sa65860', name: 'Speichencover weiß', price: 17, look: 0xf0f0ea },
     { id: 'sa65862', name: 'Speichencover blau', price: 18.5, look: 0x1c57d6 },
     { id: 'sa65866', name: 'Speichencover gelb', price: 24.5, look: 0xf2d600 },
