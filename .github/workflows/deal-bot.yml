@@ -1,0 +1,27 @@
+name: Deal-Bot
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+  push:
+    paths: ['deal-bot/*.mjs', '.github/workflows/deal-bot.yml']
+concurrency: deal-bot
+permissions:
+  contents: write
+jobs:
+  suche:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: node deal-bot/test.mjs
+      - name: Letzten Stand holen
+        run: git fetch origin deals && git show FETCH_HEAD:deals.json > deals.json || rm -f deals.json
+      - run: node deal-bot/bot.mjs deals.json
+      # Der Zweig "deals" hat immer genau einen Commit, so wächst das Repository nicht mit jeder Suche
+      - name: Funde veröffentlichen
+        if: github.ref == 'refs/heads/main'
+        run: |
+          baum=$(printf '100644 blob %s\tdeals.json\n' "$(git hash-object -w deals.json)" | git mktree)
+          commit=$(git -c user.name=Deal-Bot -c user.email=deal-bot@users.noreply.github.com commit-tree "$baum" -m "Funde vom $(date -u +'%F %H:%M') UTC")
+          git push --force origin "$commit:refs/heads/deals"

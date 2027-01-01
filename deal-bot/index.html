@@ -2,128 +2,133 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Deal-Finder für Vinted</title>
+<title>Deal-Finder</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d2b34">
-<link rel="stylesheet" href="../style.css">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffd500">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* Grundstil kommt von der Simson-Seite, hier nur: scrollende Seite statt Vollbild-Spiel */
-html,body{height:auto;overflow:visible;overscroll-behavior:auto}
-html{background:#fff}
-body{position:static;background:#fff;user-select:auto;-webkit-user-select:auto}
-.breit{max-width:1120px;margin:0 auto;padding:0 calc(16px + var(--sr)) 0 calc(16px + var(--sl))}
-.kopf{background:var(--wall);color:#fff;padding:calc(28px + var(--st)) 0 26px}
-.kopf h1{font-size:clamp(38px,9vw,60px)}.kopf p{max-width:46ch;margin-top:8px;color:#d5dde2}
-main{display:grid;gap:28px;padding-top:20px!important;padding-bottom:40px!important}
-h2{margin-bottom:12px}
-.feld{display:grid;gap:4px;font-size:14px;font-weight:600}
-.feld input,.feld select{font:500 17px/1.2 Barlow,system-ui,sans-serif;color:inherit;width:100%;min-height:46px;padding:0 10px;border:1px solid #858d92;border-radius:8px;background:#fff}
-select:focus-visible,a:focus-visible{outline:3px solid var(--nm);outline-offset:2px}
-.drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
-#pruefen{background:var(--soft);border-radius:12px;padding:16px;scroll-margin-top:12px}
-#urteil{min-height:84px}#urteil b{display:block;font:700 30px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
-#urteil.ja b{color:var(--ok)}#urteil.nein b{color:var(--red)}
-.chips{margin:14px -16px 4px}
-.teil{display:grid;gap:10px;align-content:start;padding:18px 0;border-bottom:1px solid var(--line)}
-.teil .row{align-items:flex-start}
-/* Preisschild mit Loch, wie am Kleidungsstück */
-.schild{flex:none;background:var(--wall);color:#fff;padding:7px 14px 8px 30px;clip-path:polygon(14px 0,100% 0,100% 100%,14px 100%,0 50%);background-image:radial-gradient(circle at 18px 50%,#fff 4px,#0000 4.500px);font-size:13px;line-height:1.1}
-.schild b{display:block;font:700 26px/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
-.knopf{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;border-radius:8px;font-weight:600}
-.unten{display:grid;grid-template-columns:118px minmax(0,1fr);gap:10px;align-items:end}.unten .sec{min-height:46px;font-size:15px;color:inherit}
-@media(min-width:900px){main{grid-template-columns:330px minmax(0,1fr);gap:40px;padding-top:32px!important}.chips{margin:14px 0 4px;padding:4px 0}aside{position:sticky;top:20px;align-self:start}.list{gap:0 32px}}
+/* Wie ein Angebotsprospekt: gelbes Feld, schwarze Schrift, roter Preisstern */
+@font-face{font-family:Archivo;src:url(archivo.woff2);font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{color-scheme:light;--gelb:#ffd500;--rot:#d9140b;--ink:#141414;--mute:#5c5c5c;--linie:#e2e2e2;--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right))}
+*{box-sizing:border-box;min-width:0}
+html{background:#fff;-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif}
+h1,h2,h3,p{margin:0}a{color:inherit}
+.breit{max-width:1180px;margin:0 auto;padding-left:var(--l);padding-right:var(--r)}
+.feld{background:var(--gelb);padding:calc(22px + env(safe-area-inset-top)) 0 28px}
+h1{font-size:clamp(40px,11.500vw,84px);font-weight:900;font-stretch:112%;line-height:.95;letter-spacing:-.02em}
+#stand{margin-top:10px;max-width:60ch}#stand strong{font-weight:700}
+.wahl{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 20px}
+.wahl button,.wahl select{font:600 15px/1 Archivo,system-ui,sans-serif;color:var(--ink);min-height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:0;background:#0000;cursor:pointer}
+.wahl select{font-size:16px;background:#fff}
+.wahl button[aria-pressed=true]{background:var(--ink);color:#fff}
+:is(button,select,a,summary):focus-visible{outline:3px solid #0050d8;outline-offset:3px}
+
+/* Der beste Fund groß, der Rest als Zeilen */
+.top{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:16px;text-decoration:none;align-items:start}
+.bild{position:relative;display:block;aspect-ratio:31/43;background:#cfcfcf}
+.bild img{width:100%;height:100%;object-fit:cover;display:block}
+.stern{position:absolute;right:-10px;bottom:-12px;width:84px;height:84px;display:grid;place-content:center;text-align:center;background:var(--rot);color:#fff;font-size:12px;font-weight:600;line-height:1.1;transform:rotate(-9deg)}
+.stern b{font-size:23px;font-weight:900;letter-spacing:-.03em;display:block}
+.art{font-size:14px;font-weight:600;color:var(--mute)}.top .art{color:inherit}
+.top h2{font-size:clamp(21px,5.400vw,44px);font-weight:800;line-height:1.08;letter-spacing:-.01em;margin:4px 0 8px;overflow-wrap:break-word}
+.rechnung{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:0;font-variant-numeric:tabular-nums}
+.rechnung dt{color:var(--mute)}.top .rechnung dt{color:inherit}.rechnung dd{margin:0;font-weight:700;text-align:right;white-space:nowrap}
+.top .rechnung{border-top:2px solid var(--ink);padding-top:8px;margin-top:10px}
+.los{grid-column:1/-1;display:flex;align-items:center;justify-content:center;min-height:54px;margin-top:8px;background:var(--ink);color:#fff;font-size:18px;font-weight:700}
+.top:hover .los{background:#333}
+
+.liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 36px;padding-top:8px;padding-bottom:28px}
+.fund{display:grid;grid-template-columns:122px minmax(0,1fr);gap:20px;padding:22px 0;border-bottom:1px solid var(--linie);text-decoration:none;align-items:start}
+.fund .stern{width:72px;height:72px;font-size:11px;right:-14px;bottom:-14px}.fund .stern b{font-size:19px}
+.fund h3{font-size:18px;font-weight:700;line-height:1.2;margin:2px 0 4px;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.fund:hover h3{text-decoration:underline}
+.klein{font-size:14px;color:var(--mute)}.top .klein{color:inherit;margin-top:10px}.fund .rechnung{font-size:15px;margin:6px 0}
+.warn{font-size:14px;font-weight:700;color:var(--rot)}
+.top .warn{color:inherit;text-decoration:underline}
+.leer{padding:28px 0;font-size:18px;max-width:46ch}
+footer{background:#f1f1f1;padding:26px 0 calc(34px + env(safe-area-inset-bottom))}footer .breit{display:grid;gap:10px}footer p{max-width:70ch}footer h2{font-size:22px;font-weight:800}
+@media(min-width:760px){
+ .top{grid-template-columns:270px minmax(0,1fr);gap:20px 44px;grid-template-rows:1fr auto}.top .bild{grid-row:1/3}.los{grid-column:2;justify-self:start;padding:0 34px;margin:0}
+ .top .rechnung{max-width:430px;font-size:18px}.top .stern{width:118px;height:118px;font-size:14px;right:-34px}.top .stern b{font-size:34px}
+}
 </style>
 </head>
 <body>
-<header class="kopf"><div class="breit">
+<header class="feld"><div class="breit">
   <h1>Deal-Finder</h1>
-  <p>Gute Kleidung günstig auf Vinted finden und teurer weiterverkaufen.</p>
+  <p id="stand" role="status">Funde werden geladen …</p>
+  <div class="wahl">
+    <span id="arten" role="group" aria-label="Art der Kleidung" style="display:contents"></span>
+    <select id="sort" aria-label="Sortieren"><option value="gewinn">Bester Gewinn zuerst</option><option value="neu">Neueste zuerst</option><option value="preis">Billigste zuerst</option></select>
+    <select id="max" aria-label="Höchster Kaufpreis"><option value="Infinity">Jeder Preis</option><option value="30">Bis 30 €</option><option value="50">Bis 50 €</option><option value="80">Bis 80 €</option><option value="120">Bis 120 €</option></select>
+  </div>
+  <div id="top"></div>
 </div></header>
-
-<main class="breit">
-  <aside><section id="pruefen" class="stack" aria-labelledby="ph">
-    <h2 id="ph" style="margin:0">Lohnt sich der Fund?</h2>
-    <label class="feld">Teil<select id="teil"></select></label>
-    <div class="drei" style="grid-template-columns:1fr 1fr">
-      <label class="feld">Preis auf Vinted, €<input id="preis" type="number" inputmode="decimal" min="0" step="any"></label>
-      <label class="feld">Verkauf für ca., €<input id="vk" type="number" inputmode="decimal" min="0" step="any"></label>
-    </div>
-    <div id="urteil" role="status"></div>
-  </section></aside>
-
-  <section aria-labelledby="sh">
-    <h2 id="sh">Wonach du suchst</h2>
-    <div class="drei">
-      <label class="feld">Höchstens pro Teil, €<input id="budget" type="number" inputmode="decimal" min="0" step="any"></label>
-      <label class="feld">Mindest&shy;gewinn, €<input id="gewinn" type="number" inputmode="decimal" min="0" step="any"></label>
-      <label class="feld">Versand zu dir, €<input id="versand" type="number" inputmode="decimal" min="0" step="any"></label>
-    </div>
-    <div class="chips" id="arten" role="group" aria-label="Art der Kleidung"></div>
-    <div class="list" id="liste"></div>
-    <p class="mute" style="margin-top:18px">Die Verkaufspreise sind Schätzungen. Sieh dir vor dem Kauf die echten Verkäufe an und trage deinen Preis ein. Eingerechnet sind Versand und ca. 0,70 € + 5 % Käuferschutz, nicht aber Steuern. Diese Seite gehört nicht zu Vinted.</p>
-  </section>
-</main>
+<main class="breit liste" id="liste"></main>
+<footer><div class="breit">
+  <h2>So rechnet der Bot</h2>
+  <p>Er vergleicht jeden Fund mit dem mittleren Angebotspreis ähnlicher Teile auf Vinted und zieht 20 % ab, weil meist unter dem Angebotspreis verkauft wird. Vom Gewinn sind Käuferschutz und 3,50 € Versand schon abgezogen, Steuern nicht.</p>
+  <p>Gezeigt wird nur, was neu oder sehr gut erhalten ist, zum billigsten Zehntel gehört und mindestens 15 € Gewinn verspricht.</p>
+  <p>Der Gewinn ist eine Schätzung. Prüfe vor jedem Kauf Fotos, Echtheit und Verkäufer. Diese Seite gehört nicht zu Vinted.</p>
+</div></footer>
 
 <script type="module">
-import { TEILE, kaufBis, pruefe, vintedLink, ebayLink } from './deals.js';
-const $ = id => document.getElementById(id), KEY = 'deal-finder';
+const QUELLE = 'https://raw.githubusercontent.com/ztutut/s51-tuning/deals/deals.json';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); // Titel schreiben fremde Verkäufer
 const euro = n => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
-const S = { budget: 60, gewinn: 15, versand: 3.5, vk: {} };
-try { Object.assign(S, JSON.parse(localStorage.getItem(KEY))); } catch { /* privater Modus: läuft ohne Speichern */ }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* s. o. */ } };
-const vkVon = t => S.vk[t.name] ?? t.vk;
-let art = 'Alle';
+const rtf = new Intl.RelativeTimeFormat('de', { numeric: 'auto' });
+const vor = t => { const m = Math.round((t - Date.now()) / 6e4); return m > -1 ? 'gerade eben' : m > -90 ? rtf.format(m, 'minute') : m > -2160 ? rtf.format(Math.round(m / 60), 'hour') : rtf.format(Math.round(m / 1440), 'day'); };
+const ORDNUNG = { gewinn: (a, b) => a.verdacht - b.verdacht || b.gewinn - a.gewinn, neu: (a, b) => b.seit - a.seit, preis: (a, b) => a.kosten - b.kosten };
+const zacken = Array.from({ length: 32 }, (_, i) => { const r = i % 2 ? 41 : 50, w = i * Math.PI / 16; return `${(50 + r * Math.cos(w)).toFixed(1)}% ${(50 + r * Math.sin(w)).toFixed(1)}%`; }).join();
+document.head.append(Object.assign(document.createElement('style'), { textContent: `.stern{clip-path:polygon(${zacken})}` }));
+let daten, art = 'Alles';
 
-function liste() {
-  const da = TEILE.map((t, i) => ({ ...t, i, bis: kaufBis(vkVon(t), S) }))
-    .filter(t => (art === 'Alle' || t.art === art) && t.bis > 0 && t.bis <= S.budget).sort((a, b) => b.bis - a.bis);
-  $('liste').innerHTML = da.map(t => `<article class="teil">
-    <div class="row"><div><span class="brand">${t.art}</span><h3>${t.name}</h3></div><div class="schild">Kaufen bis<b>${t.bis} €</b></div></div>
-    <p>${t.tipp}</p>
-    <a class="main knopf" data-i="${t.i}" href="${vintedLink(t.name, t.bis).replaceAll('&', '&amp;')}" target="_blank" rel="noopener noreferrer" aria-label="${t.name} auf Vinted suchen">Auf Vinted suchen</a>
-    <div class="unten"><label class="feld">Verkauf ca., €<input data-vk="${t.i}" type="number" inputmode="decimal" min="0" step="any" value="${vkVon(t)}"></label>
-    <a class="sec knopf" href="${ebayLink(t.name).replaceAll('&', '&amp;')}" target="_blank" rel="noopener noreferrer" aria-label="Echte Verkaufspreise für ${t.name} auf eBay">Echte Verkaufspreise</a></div>
-  </article>`).join('') || '<p style="padding:24px 0">Bei diesen Grenzen lohnt sich nichts. Erhöhe den Höchstpreis oder senke den Mindestgewinn.</p>';
+const bild = d => `<span class="bild"><img src="${esc(d.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="stern">ca.<b>+${Math.round(d.gewinn)} €</b>Gewinn</span></span>`;
+const rechnung = d => `<dl class="rechnung"><dt>Kaufen, alles drin</dt><dd>${euro(d.kosten)}</dd><dt>Verkaufen ca.</dt><dd>${Math.round(d.vk)} €</dd></dl>`;
+const info = d => esc([d.groesse && `Größe ${d.groesse}`, d.zustand].filter(Boolean).join(', '));
+const warn = d => d.verdacht ? '<p class="warn">Verdächtig billig, genau prüfen</p>' : '';
+const ziel = d => `href="${esc(d.link)}" target="_blank" rel="noopener noreferrer"`;
+
+function zeige() {
+  const max = Number($('max').value);
+  const [top, ...rest] = daten.deals.filter(d => (art === 'Alles' || d.art === art) && d.kosten <= max).sort(ORDNUNG[$('sort').value]);
+  $('top').innerHTML = top ? `<a class="top" ${ziel(top)}>${bild(top)}
+    <div><span class="art">${esc(top.name)}</span><h2>${esc(top.titel)}</h2><p>${info(top)}</p>${warn(top)}${rechnung(top)}<p class="klein">${esc(top.tipp)} Gefunden ${vor(top.seit)}.</p></div>
+    <span class="los">Auf Vinted ansehen</span></a>` : '<p class="leer">Gerade nichts dabei. Wähle mehr aus oder schau später wieder rein, der Bot sucht weiter.</p>';
+  $('liste').innerHTML = rest.map(d => `<a class="fund" ${ziel(d)}>${bild(d)}
+    <div><span class="art">${esc(d.name)}</span><h3>${esc(d.titel)}</h3><p class="klein">${info(d)}</p>${warn(d)}${rechnung(d)}<p class="klein">${esc(d.tipp)} Gefunden ${vor(d.seit)}.</p></div></a>`).join('');
 }
 
-function urteil() {
-  const preis = $('preis').valueAsNumber, vk = $('vk').valueAsNumber, u = $('urteil');
-  u.className = '';
-  if (!(preis >= 0 && vk > 0)) { u.innerHTML = '<p class="mute">Trage den Preis aus der Anzeige ein.</p>'; return; }
-  const r = pruefe(preis, vk, S), bis = kaufBis(vk, S);
-  u.className = r.lohnt ? 'ja' : 'nein';
-  u.innerHTML = `<b>${r.lohnt ? 'Lohnt sich' : r.gewinn > 0 ? 'Zu wenig Gewinn' : 'Verlust'}</b>
-    <p>${euro(r.kosten)} Kosten, ${euro(Math.abs(r.gewinn))} ${r.gewinn < 0 ? 'Verlust' : 'Gewinn'}.${r.lohnt ? '' : bis ? ` Handle auf ${bis} € runter.` : ' Lass es liegen.'}</p>
-    ${r.verdacht ? '<p class="warn">Verdächtig billig. Prüfe erst, ob das Teil echt und heil ist.</p>' : ''}`;
+function kopf() {
+  const arten = ['Alles', ...new Set(daten.deals.map(d => d.art))];
+  if (!arten.includes(art)) art = 'Alles';
+  $('arten').innerHTML = arten.map(a => `<button aria-pressed="${a === art}">${esc(a)}</button>`).join('');
+  $('stand').innerHTML = daten.sperre ? '<strong>Vinted hat den Bot ausgesperrt.</strong> Er versucht es nach ein paar Stunden wieder. Bis dahin siehst du die letzten Funde.'
+    : `<strong>${daten.deals.length} Funde.</strong> Zuletzt gesucht ${vor(daten.stand)}, dabei ${daten.geprueft.toLocaleString('de-DE')} Anzeigen geprüft.`;
 }
 
-function waehle(i) { $('teil').value = i; $('vk').value = i === '' ? '' : vkVon(TEILE[i]); $('preis').value = ''; urteil(); }
-
-$('teil').innerHTML = '<option value="">Anderes Teil</option>' + TEILE.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
-$('arten').innerHTML = ['Alle', ...new Set(TEILE.map(t => t.art))].map(a => `<button aria-pressed="${a === art}">${a}</button>`).join('');
+async function lade() {
+  try {
+    const r = await fetch(QUELLE, { cache: 'no-cache' });
+    if (r.status === 404) { $('stand').textContent = 'Der Bot hat noch nicht gesucht. Schau in ein paar Minuten wieder rein.'; return; }
+    if (!r.ok) throw new Error(r.status);
+    daten = await r.json();
+    kopf(); zeige();
+  } catch { if (!daten) $('stand').textContent = 'Die Funde lassen sich gerade nicht laden. Prüfe deine Verbindung und lade die Seite neu.'; }
+}
 $('arten').addEventListener('click', e => {
   if (!e.target.matches('button')) return;
   art = e.target.textContent;
   for (const b of $('arten').children) b.setAttribute('aria-pressed', b === e.target);
-  liste();
+  zeige();
 });
-for (const id of ['budget', 'gewinn', 'versand']) {
-  $(id).value = S[id];
-  $(id).addEventListener('input', e => { if (!(e.target.valueAsNumber >= 0)) return; S[id] = e.target.valueAsNumber; save(); liste(); urteil(); });
-}
-$('teil').addEventListener('change', e => waehle(e.target.value));
-$('preis').addEventListener('input', urteil);
-$('vk').addEventListener('input', urteil);
-$('liste').addEventListener('change', e => {
-  const t = TEILE[e.target.dataset.vk];
-  if (!t) return;
-  if (e.target.valueAsNumber > 0) S.vk[t.name] = e.target.valueAsNumber; else delete S.vk[t.name];
-  save(); liste();
-  if ($('teil').value === e.target.dataset.vk) { $('vk').value = vkVon(t); urteil(); }
-});
-// Nach dem Sprung zu Vinted steht das Teil schon im Rechner bereit
-$('liste').addEventListener('click', e => { const a = e.target.closest('a[data-i]'); if (a) { waehle(a.dataset.i); $('pruefen').scrollIntoView(); } });
-liste(); waehle('');
+for (const id of ['sort', 'max']) $(id).addEventListener('change', () => daten && zeige());
+setInterval(lade, 5 * 6e4);
+document.addEventListener('visibilitychange', () => document.hidden || lade());
+lade();
 </script>
 </body>
 </html>
