@@ -242,6 +242,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const datei = process.argv[2] ?? 'deals.json';
   let alt = {};
   try { alt = JSON.parse(await readFile(datei, 'utf8')); } catch { /* erster Lauf */ }
+  if (process.env.GITHUB_EVENT_NAME === 'schedule' && Date.now() - alt.stand < 25 * 6e4) {
+    console.log('Letzte Suche ist noch keine 25 Minuten her, übersprungen');
+    process.exit();
+  }
   const neu = await runde(alt);
   await writeFile(datei, JSON.stringify(neu));
   console.log(`${neu.suchen} von ${SUCHEN.length} Suchen, ${neu.geprueft} Anzeigen verglichen, ${neu.geoeffnet} geöffnet, ${neu.deals.length} Deals${neu.sperre ? ', gesperrt' : ''}`);

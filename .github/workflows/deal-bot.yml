@@ -1,7 +1,8 @@
 name: Deal-Bot
 on:
   schedule:
-    - cron: '11,41 * * * *'
+    # GitHub lässt geplante Starts oft aus, deshalb mehr Termine als nötig. bot.mjs überspringt zu frühe.
+    - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
