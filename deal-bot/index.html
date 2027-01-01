@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Deal-Finder für Vinted</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2b34">
+<link rel="stylesheet" href="../style.css">
+<style>
+/* Grundstil kommt von der Simson-Seite, hier nur: scrollende Seite statt Vollbild-Spiel */
+html,body{height:auto;overflow:visible;overscroll-behavior:auto}
+html{background:#fff}
+body{position:static;background:#fff;user-select:auto;-webkit-user-select:auto}
+.breit{max-width:1120px;margin:0 auto;padding:0 calc(16px + var(--sr)) 0 calc(16px + var(--sl))}
+.kopf{background:var(--wall);color:#fff;padding:calc(28px + var(--st)) 0 26px}
+.kopf h1{font-size:clamp(38px,9vw,60px)}.kopf p{max-width:46ch;margin-top:8px;color:#d5dde2}
+main{display:grid;gap:28px;padding-top:20px!important;padding-bottom:40px!important}
+h2{margin-bottom:12px}
+.feld{display:grid;gap:4px;font-size:14px;font-weight:600}
+.feld input,.feld select{font:500 17px/1.2 Barlow,system-ui,sans-serif;color:inherit;width:100%;min-height:46px;padding:0 10px;border:1px solid #858d92;border-radius:8px;background:#fff}
+select:focus-visible,a:focus-visible{outline:3px solid var(--nm);outline-offset:2px}
+.drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+#pruefen{background:var(--soft);border-radius:12px;padding:16px;scroll-margin-top:12px}
+#urteil{min-height:84px}#urteil b{display:block;font:700 30px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
+#urteil.ja b{color:var(--ok)}#urteil.nein b{color:var(--red)}
+.chips{margin:14px -16px 4px}
+.teil{display:grid;gap:10px;align-content:start;padding:18px 0;border-bottom:1px solid var(--line)}
+.teil .row{align-items:flex-start}
+/* Preisschild mit Loch, wie am Kleidungsstück */
+.schild{flex:none;background:var(--wall);color:#fff;padding:7px 14px 8px 30px;clip-path:polygon(14px 0,100% 0,100% 100%,14px 100%,0 50%);background-image:radial-gradient(circle at 18px 50%,#fff 4px,#0000 4.500px);font-size:13px;line-height:1.1}
+.schild b{display:block;font:700 26px/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+.knopf{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;border-radius:8px;font-weight:600}
+.unten{display:grid;grid-template-columns:118px minmax(0,1fr);gap:10px;align-items:end}.unten .sec{min-height:46px;font-size:15px;color:inherit}
+@media(min-width:900px){main{grid-template-columns:330px minmax(0,1fr);gap:40px;padding-top:32px!important}.chips{margin:14px 0 4px;padding:4px 0}aside{position:sticky;top:20px;align-self:start}.list{gap:0 32px}}
+</style>
+</head>
+<body>
+<header class="kopf"><div class="breit">
+  <h1>Deal-Finder</h1>
+  <p>Gute Kleidung günstig auf Vinted finden und teurer weiterverkaufen.</p>
+</div></header>
+
+<main class="breit">
+  <aside><section id="pruefen" class="stack" aria-labelledby="ph">
+    <h2 id="ph" style="margin:0">Lohnt sich der Fund?</h2>
+    <label class="feld">Teil<select id="teil"></select></label>
+    <div class="drei" style="grid-template-columns:1fr 1fr">
+      <label class="feld">Preis auf Vinted, €<input id="preis" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label class="feld">Verkauf für ca., €<input id="vk" type="number" inputmode="decimal" min="0" step="any"></label>
+    </div>
+    <div id="urteil" role="status"></div>
+  </section></aside>
+
+  <section aria-labelledby="sh">
+    <h2 id="sh">Wonach du suchst</h2>
+    <div class="drei">
+      <label class="feld">Höchstens pro Teil, €<input id="budget" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label class="feld">Mindest&shy;gewinn, €<input id="gewinn" type="number" inputmode="decimal" min="0" step="any"></label>
+      <label class="feld">Versand zu dir, €<input id="versand" type="number" inputmode="decimal" min="0" step="any"></label>
+    </div>
+    <div class="chips" id="arten" role="group" aria-label="Art der Kleidung"></div>
+    <div class="list" id="liste"></div>
+    <p class="mute" style="margin-top:18px">Die Verkaufspreise sind Schätzungen. Sieh dir vor dem Kauf die echten Verkäufe an und trage deinen Preis ein. Eingerechnet sind Versand und ca. 0,70 € + 5 % Käuferschutz, nicht aber Steuern. Diese Seite gehört nicht zu Vinted.</p>
+  </section>
+</main>
+
+<script type="module">
+import { TEILE, kaufBis, pruefe, vintedLink, ebayLink } from './deals.js';
+const $ = id => document.getElementById(id), KEY = 'deal-finder';
+const euro = n => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const S = { budget: 60, gewinn: 15, versand: 3.5, vk: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY))); } catch { /* privater Modus: läuft ohne Speichern */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* s. o. */ } };
+const vkVon = t => S.vk[t.name] ?? t.vk;
+let art = 'Alle';
+
+function liste() {
+  const da = TEILE.map((t, i) => ({ ...t, i, bis: kaufBis(vkVon(t), S) }))
+    .filter(t => (art === 'Alle' || t.art === art) && t.bis > 0 && t.bis <= S.budget).sort((a, b) => b.bis - a.bis);
+  $('liste').innerHTML = da.map(t => `<article class="teil">
+    <div class="row"><div><span class="brand">${t.art}</span><h3>${t.name}</h3></div><div class="schild">Kaufen bis<b>${t.bis} €</b></div></div>
+    <p>${t.tipp}</p>
+    <a class="main knopf" data-i="${t.i}" href="${vintedLink(t.name, t.bis).replaceAll('&', '&amp;')}" target="_blank" rel="noopener noreferrer" aria-label="${t.name} auf Vinted suchen">Auf Vinted suchen</a>
+    <div class="unten"><label class="feld">Verkauf ca., €<input data-vk="${t.i}" type="number" inputmode="decimal" min="0" step="any" value="${vkVon(t)}"></label>
+    <a class="sec knopf" href="${ebayLink(t.name).replaceAll('&', '&amp;')}" target="_blank" rel="noopener noreferrer" aria-label="Echte Verkaufspreise für ${t.name} auf eBay">Echte Verkaufspreise</a></div>
+  </article>`).join('') || '<p style="padding:24px 0">Bei diesen Grenzen lohnt sich nichts. Erhöhe den Höchstpreis oder senke den Mindestgewinn.</p>';
+}
+
+function urteil() {
+  const preis = $('preis').valueAsNumber, vk = $('vk').valueAsNumber, u = $('urteil');
+  u.className = '';
+  if (!(preis >= 0 && vk > 0)) { u.innerHTML = '<p class="mute">Trage den Preis aus der Anzeige ein.</p>'; return; }
+  const r = pruefe(preis, vk, S), bis = kaufBis(vk, S);
+  u.className = r.lohnt ? 'ja' : 'nein';
+  u.innerHTML = `<b>${r.lohnt ? 'Lohnt sich' : r.gewinn > 0 ? 'Zu wenig Gewinn' : 'Verlust'}</b>
+    <p>${euro(r.kosten)} Kosten, ${euro(Math.abs(r.gewinn))} ${r.gewinn < 0 ? 'Verlust' : 'Gewinn'}.${r.lohnt ? '' : bis ? ` Handle auf ${bis} € runter.` : ' Lass es liegen.'}</p>
+    ${r.verdacht ? '<p class="warn">Verdächtig billig. Prüfe erst, ob das Teil echt und heil ist.</p>' : ''}`;
+}
+
+function waehle(i) { $('teil').value = i; $('vk').value = i === '' ? '' : vkVon(TEILE[i]); $('preis').value = ''; urteil(); }
+
+$('teil').innerHTML = '<option value="">Anderes Teil</option>' + TEILE.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
+$('arten').innerHTML = ['Alle', ...new Set(TEILE.map(t => t.art))].map(a => `<button aria-pressed="${a === art}">${a}</button>`).join('');
+$('arten').addEventListener('click', e => {
+  if (!e.target.matches('button')) return;
+  art = e.target.textContent;
+  for (const b of $('arten').children) b.setAttribute('aria-pressed', b === e.target);
+  liste();
+});
+for (const id of ['budget', 'gewinn', 'versand']) {
+  $(id).value = S[id];
+  $(id).addEventListener('input', e => { if (!(e.target.valueAsNumber >= 0)) return; S[id] = e.target.valueAsNumber; save(); liste(); urteil(); });
+}
+$('teil').addEventListener('change', e => waehle(e.target.value));
+$('preis').addEventListener('input', urteil);
+$('vk').addEventListener('input', urteil);
+$('liste').addEventListener('change', e => {
+  const t = TEILE[e.target.dataset.vk];
+  if (!t) return;
+  if (e.target.valueAsNumber > 0) S.vk[t.name] = e.target.valueAsNumber; else delete S.vk[t.name];
+  save(); liste();
+  if ($('teil').value === e.target.dataset.vk) { $('vk').value = vkVon(t); urteil(); }
+});
+// Nach dem Sprung zu Vinted steht das Teil schon im Rechner bereit
+$('liste').addEventListener('click', e => { const a = e.target.closest('a[data-i]'); if (a) { waehle(a.dataset.i); $('pruefen').scrollIntoView(); } });
+liste(); waehle('');
+</script>
+</body>
+</html>
