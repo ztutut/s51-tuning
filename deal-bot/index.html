@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Deal-Finder</title>
+<title>Sneaker-Deals</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffd500">
@@ -17,7 +17,7 @@ body{margin:0;color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif}
 h1,h2,h3,p{margin:0}a{color:inherit}
 .breit{max-width:1180px;margin:0 auto;padding-left:var(--l);padding-right:var(--r)}
 .feld{background:var(--gelb);padding:calc(22px + env(safe-area-inset-top)) 0 28px}
-h1{font-size:clamp(40px,11.500vw,84px);font-weight:900;font-stretch:112%;line-height:.95;letter-spacing:-.02em}
+h1{font-size:clamp(32px,10.300vw,84px);font-weight:900;font-stretch:112%;line-height:.95;letter-spacing:-.02em}
 #stand{margin-top:10px;max-width:60ch}#stand strong{font-weight:700}
 .wahl{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 20px}
 .wahl button,.wahl select{font:600 15px/1 Archivo,system-ui,sans-serif;color:var(--ink);min-height:44px;padding:0 14px;border:2px solid var(--ink);border-radius:0;background:#0000;cursor:pointer}
@@ -25,28 +25,38 @@ h1{font-size:clamp(40px,11.500vw,84px);font-weight:900;font-stretch:112%;line-he
 .wahl button[aria-pressed=true]{background:var(--ink);color:#fff}
 :is(button,select,a,summary):focus-visible{outline:3px solid #0050d8;outline-offset:3px}
 
-/* Der beste Fund groß, der Rest als Zeilen */
-.top{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:16px;text-decoration:none;align-items:start}
+/* Der beste Fund groß, der Rest kleiner, beide gleich aufgebaut */
+.fund{display:grid;grid-template-columns:122px minmax(0,1fr);gap:16px 20px;align-items:start}
 .bild{position:relative;display:block;aspect-ratio:31/43;background:#cfcfcf}
 .bild img{width:100%;height:100%;object-fit:cover;display:block}
-.stern{position:absolute;right:-10px;bottom:-12px;width:84px;height:84px;display:grid;place-content:center;text-align:center;background:var(--rot);color:#fff;font-size:12px;font-weight:600;line-height:1.1;transform:rotate(-9deg)}
-.stern b{font-size:19px;font-weight:900;letter-spacing:-.03em;display:block}
-.art{font-size:14px;font-weight:600;color:var(--mute)}.top .art{color:inherit}
-.top h2{font-size:clamp(21px,5.400vw,44px);font-weight:800;line-height:1.08;letter-spacing:-.01em;margin:4px 0 8px;overflow-wrap:break-word}
-.rechnung{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:0;font-variant-numeric:tabular-nums}
-.rechnung dt{color:var(--mute)}.top .rechnung dt{color:inherit}.rechnung dd{margin:0;font-weight:700;text-align:right;white-space:nowrap}
-.top .rechnung{border-top:2px solid var(--ink);padding-top:8px;margin-top:10px}
-.los{grid-column:1/-1;display:flex;align-items:center;justify-content:center;min-height:54px;margin-top:8px;background:var(--ink);color:#fff;font-size:18px;font-weight:700}
-.top:hover .los{background:#333}
-
-.liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 36px;padding-top:8px;padding-bottom:28px}
-.fund{display:grid;grid-template-columns:122px minmax(0,1fr);gap:20px;padding:22px 0;border-bottom:1px solid var(--linie);text-decoration:none;align-items:start}
-.fund .stern{width:72px;height:72px;font-size:11px;right:-14px;bottom:-14px}.fund .stern b{font-size:16px}
-.fund h3{font-size:18px;font-weight:700;line-height:1.2;margin:2px 0 4px;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.fund:hover h3{text-decoration:underline}
-.klein{font-size:14px;color:var(--mute)}.top .klein{color:inherit;margin-top:10px}.fund .rechnung{font-size:15px;margin:6px 0}
+.stern{position:absolute;right:-14px;bottom:-12px;width:72px;height:72px;display:grid;place-content:center;text-align:center;background:var(--rot);color:#fff;font-size:11px;font-weight:600;line-height:1.1;transform:rotate(-9deg)}
+.stern b{font-size:16px;font-weight:900;letter-spacing:-.03em;display:block}
+.art{font-size:14px;font-weight:600;color:var(--mute)}
+.fund h2{font-size:18px;font-weight:700;line-height:1.2;margin:2px 0 4px;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.fund h2 a{text-decoration:none}.fund h2 a:hover{text-decoration:underline}
+.klein{font-size:14px;color:var(--mute)}
 .warn{font-size:14px;font-weight:700;color:var(--rot)}
-.top .warn{color:inherit;text-decoration:underline}
+.rechnung{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:8px 0 0;font-size:15px;font-variant-numeric:tabular-nums}
+.rechnung dt{color:var(--mute)}.rechnung dd{margin:0;font-weight:700;text-align:right;white-space:nowrap}
+.check{grid-column:1/-1;display:grid;gap:12px;font-size:15px}
+.check h3{font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:12px}
+.punkte{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;height:10px;margin:5px 0 6px}.punkte i{background:#d4d4d4}.punkte i.an{background:var(--ink)}
+.gruende{display:flex;flex-wrap:wrap;gap:0 14px;margin:0;padding:0;list-style:none}.gruende li::before{content:"+ ";font-weight:800}.gruende .minus{color:var(--rot);font-weight:600}.gruende .minus::before{content:"\2212 "}
+/* Jeder Strich ist ein echtes Angebot, der rote ist dieser Fund */
+.vergleich{display:block;width:100%;height:26px;margin:5px 0 4px;border-bottom:2px solid currentColor}
+.vergleich .a{stroke:#141414;stroke-opacity:.38}.vergleich .m{stroke:#141414;stroke-width:3}.vergleich .d{stroke:var(--rot);stroke-width:5}
+.check summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
+.check details p{margin-bottom:8px}.check details ul{margin:0 0 10px;padding-left:20px}.check details li a{display:inline-block;padding:6px 0}
+.top{grid-template-columns:minmax(0,44%) minmax(0,1fr)}
+.top h2{font-size:clamp(21px,5.400vw,40px);font-weight:800;line-height:1.08;letter-spacing:-.01em;margin:4px 0 8px;-webkit-line-clamp:5}
+.top :is(.art,.klein,.rechnung dt){color:inherit}.top .rechnung{border-top:2px solid;padding-top:8px;font-size:16px}
+.top .punkte i:not(.an){background:#14141433}.top :is(.warn,.minus){color:var(--ink)!important}
+.top .stern{width:84px;height:84px;font-size:12px}.top .stern b{font-size:19px}
+.los{grid-column:1/-1;display:flex;align-items:center;justify-content:center;min-height:54px;background:var(--ink);color:#fff;font-size:18px;font-weight:700;text-decoration:none}
+.los:hover{background:#333}
+
+.liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 40px;padding-top:8px;padding-bottom:28px}
+.liste .fund{padding:24px 0 14px;border-bottom:1px solid var(--linie);align-content:start}
 .leer{padding:28px 0;font-size:18px;max-width:46ch}
 /* Schwebt unten, damit er beim Scrollen immer erreichbar ist */
 #mehr{position:fixed;z-index:1;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:54px;padding:0 24px;border:3px solid #fff;background:var(--rot);color:#fff;font:700 18px/1 Archivo,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
@@ -56,18 +66,18 @@ h1{font-size:clamp(40px,11.500vw,84px);font-weight:900;font-stretch:112%;line-he
 .leer button{display:block;min-height:48px;margin-top:16px;padding:0 20px;border:0;background:var(--ink);color:#fff;font:700 17px/1 Archivo,system-ui,sans-serif;cursor:pointer}
 footer{background:#f1f1f1;padding:26px 0 calc(96px + env(safe-area-inset-bottom))}footer .breit{display:grid;gap:10px}footer p{max-width:70ch}footer h2{font-size:22px;font-weight:800}
 @media(min-width:760px){
- .top{grid-template-columns:270px minmax(0,1fr);gap:20px 44px;grid-template-rows:1fr auto}.top .bild{grid-row:1/3}.los{grid-column:2;justify-self:start;padding:0 34px;margin:0}
- .top .rechnung{max-width:430px;font-size:18px}.top .stern{width:118px;height:118px;font-size:14px;right:-34px}.top .stern b{font-size:27px}
+ .top{grid-template-columns:290px minmax(0,1fr);gap:16px 48px}.top .bild{grid-row:1/4}.top :is(.check,.los){grid-column:2}.los{justify-self:start;padding:0 34px}
+ .top :is(.rechnung,.check){max-width:520px}.top .rechnung{font-size:18px}.top .stern{width:118px;height:118px;font-size:14px;right:-34px}.top .stern b{font-size:27px}
 }
 </style>
 </head>
 <body>
 <header class="feld"><div class="breit">
-  <h1>Deal-Finder</h1>
+  <h1>Sneaker-Deals</h1>
   <p id="stand" role="status">Funde werden geladen …</p>
   <div class="wahl">
-    <span id="arten" role="group" aria-label="Art der Kleidung" style="display:contents"></span>
-    <select id="sort" aria-label="Sortieren"><option value="gewinn">Bester Gewinn zuerst</option><option value="neu">Neueste zuerst</option><option value="preis">Billigste zuerst</option></select>
+    <span id="arten" role="group" aria-label="Marke" style="display:contents"></span>
+    <select id="sort" aria-label="Sortieren"><option value="deal">Beste Deals zuerst</option><option value="gut">Beste Qualität zuerst</option><option value="neu">Neueste zuerst</option><option value="preis">Billigste zuerst</option></select>
     <select id="max" aria-label="Höchster Kaufpreis"><option value="Infinity">Jeder Preis</option><option value="30">Bis 30 €</option><option value="50">Bis 50 €</option><option value="80">Bis 80 €</option><option value="120">Bis 120 €</option></select>
   </div>
   <div id="top"></div>
@@ -75,10 +85,11 @@ footer{background:#f1f1f1;padding:26px 0 calc(96px + env(safe-area-inset-bottom)
 <main class="breit liste" id="liste"></main>
 <button id="mehr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.400-5.700M20 3v5h-5"/></svg>Neue Funde zeigen</button>
 <footer><div class="breit">
-  <h2>So rechnet der Bot</h2>
-  <p>Er vergleicht jeden Fund mit dem mittleren Angebotspreis ähnlicher Teile auf Vinted und zieht 20 % ab, weil meist unter dem Angebotspreis verkauft wird. Vom Gewinn sind Käuferschutz und 3,50 € Versand schon abgezogen, Steuern nicht.</p>
-  <p>Gezeigt wird nur, was neu oder sehr gut erhalten ist, zum billigsten Zehntel gehört und mindestens 15 € Gewinn verspricht.</p>
-  <p>Der Gewinn ist eine Schätzung. Prüfe vor jedem Kauf Fotos, Echtheit und Verkäufer. Diese Seite gehört nicht zu Vinted.</p>
+  <h2>So prüft der Bot</h2>
+  <p><strong>Vergleich:</strong> Er stellt jedes Paar bis zu 96 Angeboten desselben Modells gegenüber, neue und getragene getrennt. Gezeigt wird nur, was zu den billigsten 15 % gehört und mindestens 15 € Gewinn verspricht.</p>
+  <p><strong>Gewinn:</strong> Mittlerer Angebotspreis minus 20 %, weil meist darunter verkauft wird. Käuferschutz und Versand sind abgezogen, Steuern nicht.</p>
+  <p><strong>Qualität:</strong> Er liest Zustand, Beschreibung, Zahl der Fotos und Verkäuferbewertung. Kaputtes, Fälschungen laut Beschreibung und alles, was über 30 Tage online steht, fliegt raus. Die Fotos selbst ansehen kann er nicht, das musst du tun.</p>
+  <p>Gewinn und Qualität sind Schätzungen. Diese Seite gehört nicht zu Vinted.</p>
 </div></footer>
 
 <script type="module">
@@ -88,7 +99,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); //
 const euro = n => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const rtf = new Intl.RelativeTimeFormat('de', { numeric: 'auto' });
 const vor = t => { const m = Math.round((t - Date.now()) / 6e4); return m > -1 ? 'gerade eben' : m > -90 ? rtf.format(m, 'minute') : m > -2160 ? rtf.format(Math.round(m / 60), 'hour') : rtf.format(Math.round(m / 1440), 'day'); };
-const ORDNUNG = { gewinn: (a, b) => a.verdacht - b.verdacht || b.gewinn - a.gewinn, neu: (a, b) => b.seit - a.seit, preis: (a, b) => a.kosten - b.kosten };
+const rang = d => d.gewinn * d.qualitaet.punkte;
+const ORDNUNG = { deal: (a, b) => a.verdacht - b.verdacht || rang(b) - rang(a), gut: (a, b) => b.qualitaet.punkte - a.qualitaet.punkte || b.gewinn - a.gewinn, neu: (a, b) => (b.online ?? 0) - (a.online ?? 0), preis: (a, b) => a.kosten - b.kosten };
 const zacken = Array.from({ length: 32 }, (_, i) => { const r = i % 2 ? 41 : 50, w = i * Math.PI / 16; return `${(50 + r * Math.cos(w)).toFixed(1)}% ${(50 + r * Math.sin(w)).toFixed(1)}%`; }).join();
 document.head.append(Object.assign(document.createElement('style'), { textContent: `.stern{clip-path:polygon(${zacken})}` }));
 const KEY = 'deal-finder-gesehen', PRO_SEITE = 12;
@@ -96,33 +108,49 @@ let daten, art = 'Alles', gezeigt, gesehen = new Set();
 try { gesehen = new Set(JSON.parse(localStorage.getItem(KEY))); } catch { /* privater Modus: merkt sich nichts */ }
 const merke = () => { try { localStorage.setItem(KEY, JSON.stringify([...gesehen])); } catch { /* s. o. */ } };
 
-const bild = d => `<span class="bild"><img src="${esc(d.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="stern">ca.<b>+${Math.round(d.gewinn)} €</b>Gewinn</span></span>`;
-const rechnung = d => `<dl class="rechnung"><dt>Kaufen gesamt</dt><dd>${euro(d.kosten)}</dd><dt>Verkaufen ca.</dt><dd>${Math.round(d.vk)} €</dd></dl>`;
-const info = d => esc([d.groesse && `Größe ${d.groesse}`, d.zustand].filter(Boolean).join(', '));
-const warn = d => d.verdacht ? '<p class="warn">Verdächtig billig, genau prüfen</p>' : '';
 const ziel = d => `href="${esc(d.link)}" target="_blank" rel="noopener noreferrer"`;
+const online = d => { const t = d.online === null ? -1 : Math.round((Date.now() - d.online) / 864e5); return t < 0 ? '' : t === 0 ? 'heute hochgeladen' : t === 1 ? 'seit gestern online' : `seit ${t} Tagen online`; };
+const zahl = s => Number(s.replace(',', '.'));
+
+function vergleich(d) {
+  const { wert, proben } = daten.markt[d.name][d.klasse], andere = proben.filter(p => p[2] !== d.id);
+  const max = andere[Math.floor(andere.length * .95)][0] * 1.08, x = p => Math.min(p / max, 1) * 100, teurer = andere.filter(p => p[0] > d.preis);
+  const strich = (p, k) => `<line class="${k}" x1="${x(p).toFixed(1)}%" x2="${x(p).toFixed(1)}%" y1="${k === 'a' ? 9 : 0}" y2="26"/>`;
+  const nah = teurer.toSorted((a, b) => (Math.abs(zahl(a[1]) - zahl(d.groesse)) > .5) - (Math.abs(zahl(b[1]) - zahl(d.groesse)) > .5) || a[0] - b[0]).slice(0, 3);
+  return `<div><h3>Billiger als ${teurer.length} von ${andere.length} Angeboten</h3>
+    <svg class="vergleich" role="img" aria-label="Dieser Fund kostet ${euro(d.preis)}, üblich sind ${euro(wert)}">${andere.map(p => strich(p[0], 'a')).join('')}${strich(wert, 'm')}${strich(d.preis, 'd')}</svg>
+    <p class="klein">Dieses Paar ${euro(d.preis)}, üblich ${euro(wert)} (${d.klasse === 'neu' ? 'neue' : 'getragene'} Paare)</p>
+    <details><summary>Ähnliche Angebote und Prüftipp</summary><ul>${nah.map(p => `<li><a href="https://www.vinted.de/items/${esc(p[2])}" target="_blank" rel="noopener noreferrer">${euro(p[0])}, Größe ${esc(p[1])}</a></li>`).join('')}</ul><p>${esc(d.tipp)}</p></details></div>`;
+}
+
+function karte(d, top) {
+  const q = d.qualitaet, v = d.sterne === null ? '' : `Verkäufer ${d.sterne.toLocaleString('de-DE')} von 5 Sternen bei ${d.bewertungen} Bewertungen`;
+  return `<article class="fund${top ? ' top' : ''}"><a class="bild" ${ziel(d)} tabindex="-1" aria-hidden="true"><img src="${esc(d.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="stern">ca.<b>+${Math.round(d.gewinn)} €</b>Gewinn</span></a>
+    <div><span class="art">${esc(d.name)}</span><h2><a ${ziel(d)}>${esc(d.titel)}</a></h2><p class="klein">${esc([`Größe ${d.groesse}`, d.zustand, online(d)].filter(Boolean).join(', '))}</p>
+      ${d.verdacht ? '<p class="warn">Verdächtig billig, genau prüfen</p>' : ''}<dl class="rechnung"><dt>Kaufen gesamt</dt><dd>${euro(d.kosten)}</dd><dt>Verkaufen ca.</dt><dd>${Math.round(d.vk)} €</dd></dl></div>
+    <div class="check"><div><h3>Qualität <span>${q.punkte} von 10</span></h3><div class="punkte" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i${i < q.punkte ? ' class="an"' : ''}></i>`).join('')}</div>
+      <ul class="gruende">${q.gut.map(g => `<li>${esc(g)}</li>`).join('')}${q.schlecht.map(g => `<li class="minus">${esc(g)}</li>`).join('')}</ul><p class="klein">${v}</p></div>${vergleich(d)}</div>
+    ${top ? `<a class="los" ${ziel(d)}>Auf Vinted ansehen</a>` : ''}</article>`;
+}
 
 function zeige() {
   const max = Number($('max').value);
   const passend = daten.deals.filter(d => (art === 'Alles' || d.art === art) && d.kosten <= max);
   gezeigt = passend.filter(d => !gesehen.has(d.id)).sort(ORDNUNG[$('sort').value]).slice(0, PRO_SEITE);
   const [top, ...rest] = gezeigt;
-  $('top').innerHTML = top ? `<a class="top" ${ziel(top)}>${bild(top)}
-    <div><span class="art">${esc(top.name)}</span><h2>${esc(top.titel)}</h2><p>${info(top)}</p>${warn(top)}${rechnung(top)}<p class="klein">${esc(top.tipp)} Gefunden ${vor(top.seit)}.</p></div>
-    <span class="los">Auf Vinted ansehen</span></a>` : passend.length ? '<div class="leer">Du hast alle Funde gesehen. Der Bot sucht etwa zweimal pro Stunde nach neuen.<button id="vorn">Von vorn anfangen</button></div>'
+  $('top').innerHTML = top ? karte(top, true) : passend.length ? '<div class="leer">Du hast alle Funde gesehen. Der Bot sucht etwa zweimal pro Stunde nach neuen.<button id="vorn">Von vorn anfangen</button></div>'
     : '<p class="leer">Gerade nichts dabei. Wähle mehr aus oder schau später wieder rein, der Bot sucht weiter.</p>';
   $('vorn')?.addEventListener('click', () => { for (const d of passend) gesehen.delete(d.id); merke(); kopf(); zeige(); });
-  $('liste').innerHTML = rest.map(d => `<a class="fund" ${ziel(d)}>${bild(d)}
-    <div><span class="art">${esc(d.name)}</span><h3>${esc(d.titel)}</h3><p class="klein">${info(d)}</p>${warn(d)}${rechnung(d)}<p class="klein">${esc(d.tipp)} Gefunden ${vor(d.seit)}.</p></div></a>`).join('');
+  $('liste').innerHTML = rest.map(d => karte(d)).join('');
 }
 
 function kopf() {
-  const arten = ['Alles', ...new Set(daten.deals.map(d => d.art))];
+  const arten = ['Alles', ...[...new Set(daten.deals.map(d => d.art))].sort((a, b) => (a === 'Weitere') - (b === 'Weitere') || a.localeCompare(b, 'de'))];
   if (!arten.includes(art)) art = 'Alles';
   $('arten').innerHTML = arten.map(a => `<button aria-pressed="${a === art}">${esc(a)}</button>`).join('');
   const neu = daten.deals.filter(d => !gesehen.has(d.id)).length;
   $('stand').innerHTML = daten.sperre ? '<strong>Vinted hat den Bot ausgesperrt.</strong> Er versucht es nach ein paar Stunden wieder. Bis dahin siehst du die letzten Funde.'
-    : `<strong>${daten.deals.length} Funde${neu < daten.deals.length ? `, ${neu} davon noch nicht gesehen` : ''}.</strong> Zuletzt gesucht ${vor(daten.stand)}, dabei ${daten.geprueft.toLocaleString('de-DE')} Anzeigen geprüft.`;
+    : `<strong>${daten.deals.length} Funde${neu < daten.deals.length ? `, ${neu} davon noch nicht gesehen` : ''}.</strong> Zuletzt gesucht ${vor(daten.stand)}, dabei ${daten.geprueft.toLocaleString('de-DE')} Anzeigen verglichen.`;
 }
 
 async function lade() {
@@ -130,7 +158,9 @@ async function lade() {
     const r = await fetch(QUELLE, { cache: 'no-cache' });
     if (r.status === 404) { $('stand').textContent = 'Der Bot hat noch nicht gesucht. Schau in ein paar Minuten wieder rein.'; return; }
     if (!r.ok) throw new Error(r.status);
-    daten = await r.json();
+    const neu = await r.json();
+    if (neu.version !== 2) { $('stand').textContent = 'Der Bot stellt gerade auf Sneaker um. Schau in ein paar Minuten wieder rein.'; return; }
+    daten = neu;
     const da = new Set(daten.deals.map(d => d.id));
     gesehen = new Set([...gesehen].filter(id => da.has(id))); // Verkauftes vergessen, sonst wächst die Liste ewig
     kopf();

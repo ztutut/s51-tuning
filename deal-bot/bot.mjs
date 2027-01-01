@@ -1,54 +1,75 @@
-/* Sucht auf den öffentlichen Vinted-Suchseiten nach günstiger Markenkleidung und schreibt die besten Funde in eine JSON-Datei.
+/* Sucht auf den öffentlichen Vinted-Seiten nach günstigen Sneakern, vergleicht sie mit ähnlichen Angeboten,
+   prüft die Qualität anhand der Anzeige und schreibt die besten Funde in eine JSON-Datei.
    Start: node deal-bot/bot.mjs deals.json
    Ohne Login, ohne Kauf, langsam, und bei einer Sperre hört er auf. */
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
+const VERSION = 2;                      // Aufbau der JSON-Datei, ältere werden verworfen
 const MIN_GEWINN = 15, AUFSCHLAG = 0.4; // mindestens 15 € und 40 % auf die Kosten
 const ABSCHLAG = 0.2;                   // verkauft wird meist unter dem Angebotspreis
-const VERSAND = 3.5, MIN_VERGLEICHE = 20;
-const SELTEN = 0.1;                     // nur das billigste Zehntel: Was viele so anbieten, ist der normale Preis und kein Deal
-const PRO_SUCHE = 12;                   // nur die besten Funde je Suche
-const PAUSE = 2500, TAG = 864e5, SPERRPAUSE = 6 * 36e5;
+const VERSAND = 5.5;                    // nur bis der echte Versandpreis aus der Anzeige bekannt ist
+const MIN_VERGLEICHE = 15;
+const SELTEN = 0.15;                    // nur die billigsten 15 %: Was viele so anbieten, ist der normale Preis und kein Deal
+const MAX_TAGE = 30;                    // steht es länger online, wollte es zu dem Preis niemand
+const MIN_QUALITAET = 4;
+const PRO_SUCHE = 8, NEU_GEPRUEFT = 4;  // Funde je Modell, und wie viele Anzeigen davon pro Lauf neu geöffnet werden
+const PAUSE = 2000, TAG = 864e5, SPERRPAUSE = 6 * 36e5;
 
-const WESTE = /weste|\bvest\b|gilet|sans manche|smanicato|bodywarmer|mouwloos|chaleco/;
-// marke muss in Markenfeld und Titel stehen, muss im Titel: Vinted mischt viel Fremdes unter
+const TIPPS = {
+  Nike: 'Foto vom Etikett innen mit Modellnummer verlangen und die Nummer mit Bildern im Netz vergleichen.',
+  Jordan: 'Wird sehr oft gefälscht. Fotos vom Etikett innen, vom Karton und der Sohle verlangen.',
+  adidas: 'Foto vom Etikett an der Zunge verlangen: Linker und rechter Schuh haben verschiedene Nummern.',
+  'New Balance': 'Foto vom Etikett an der Zunge und der Sohle verlangen.',
+  Asics: 'Foto vom Etikett an der Zunge verlangen und das Gel an der Ferse genau ansehen.',
+  Salomon: 'Profil und Ferse innen zeigen lassen.',
+  Weitere: 'Fotos von Sohle, Ferse innen und Etikett verlangen.',
+};
+// marke muss im Markenfeld stehen, modell im Titel: Vinted mischt viel Fremdes unter
+const NIKE = /nike/, JORDAN = /jordan|nike/, ADIDAS = /adidas/, NB = /new balance/, ASICS = /asics/;
 export const SUCHEN = [
-  ['Jacken', 'Arc\'teryx Beta und Alpha', 'Arcteryx Beta Jacke', /arc.?teryx/, /\b(beta|alpha)\b/, 'Wird oft gefälscht. Fotos der Nähte innen verlangen: Löst sich das Tape, ist sie nicht mehr dicht.'],
-  ['Jacken', 'The North Face Nuptse', 'The North Face Nuptse 700', /north face/, /nuptse/, 'Wird sehr oft gefälscht. Fotos der Etiketten innen verlangen.', WESTE],
-  ['Jacken', 'Woolrich Arctic Parka', 'Woolrich Arctic Parka', /woolrich/, /arctic|parka/, 'Reißverschluss, Fellkragen und Daunen zeigen lassen.'],
-  ['Jacken', 'Carhartt Detroit Jacket', 'Carhartt Detroit Jacket', /carhartt/, /detroit/, 'Wird oft gefälscht oder umgenäht. Fotos von Etikett und Cordkragen verlangen.'],
-  ['Jacken', 'Carhartt Active Jacket', 'Carhartt Active Jacket', /carhartt/, /active/, 'Bündchen und Reißverschluss müssen heil sein.', WESTE],
-  ['Jacken', 'Barbour Wachsjacke', 'Barbour Wachsjacke', /barbour/, /wax|wachs|beaufort|bedale|ashby|ceree?\b|ciree|cerata/, 'Nach Rissen und Geruch fragen. Trockenes Wachs lässt sich erneuern, Risse nicht.', WESTE],
-  ['Jacken', 'Patagonia Retro-X', 'Patagonia Retro X', /patagonia/, /retro/, 'Der Fleece darf nicht verfilzt sein.', WESTE],
-  ['Jacken', 'Fjällräven Jacke G-1000', 'Fjällräven Jacke G-1000', /fjall ?raven/, /g.?1000|greenland|skogso|\bkeb\b/, 'Ellenbogen und Kragen auf dünne Stellen prüfen.', /weste|\bvest\b|gilet|hose|trouser|pantal|broek|byxor|rucksack/],
-  ['Jacken', 'Napapijri Rainforest', 'Napapijri Rainforest', /napapijri/, /rainforest/, 'Reißverschluss und Bündchen zeigen lassen.'],
-  ['Jacken', 'Levi\'s Trucker Jacke', 'Levis Trucker Jacke', /levi/, /trucker/, 'Alle Knöpfe da? Dunkle Waschungen gehen schneller weg.'],
-  ['Pullover', 'Stone Island Sweatshirt', 'Stone Island Sweatshirt', /stone island/, /sweat|crewneck|pull|felpa|hood/, 'Wird sehr oft gefälscht. Foto von Aufnäher und Echtheitscode verlangen.'],
-  ['Pullover', 'Arc\'teryx Fleece', 'Arcteryx Fleece', /arc.?teryx/, /fleece|covert|kyanite|delta|polaire|pile/, 'Knötchen und ausgeleierte Bündchen drücken den Preis.'],
-  ['Pullover', 'Dale of Norway', 'Dale of Norway Pullover', /dale of norway/, /pullover|sweater|cardigan|strickjacke|jacke|pull\b|maglione|trui|vest\b|gilet/, 'Reine Wolle. Nach Mottenlöchern fragen und ob er zu heiß gewaschen wurde.', /mutze|hat\b|bonnet|stirnband|socke/],
-  ['Pullover', 'Patagonia Better Sweater', 'Patagonia Better Sweater', /patagonia/, /better/, 'Knötchen an Ärmeln und Seiten drücken den Preis.', WESTE],
-  ['Pullover', 'Ralph Lauren Zopfstrick', 'Ralph Lauren Zopfstrick Pullover', /ralph lauren/, /zopf|cable|torsad|trecc/, 'Reiter sauber gestickt? Bündchen dürfen nicht ausgeleiert sein.'],
-  ['Pullover', 'Carhartt Hoodie', 'Carhartt Hoodie', /carhartt/, /hood|kapuz|capuche|cappuccio/, 'Auf Flecken und ausgeleierte Bündchen achten.'],
-  ['Hosen', 'Carhartt Double Knee', 'Carhartt Double Knee', /carhartt/, /double.?knee|\bb0?1\b/, 'Getragener Look ist gefragt, Löcher im Schritt nicht. Maße in cm erfragen.', /short/],
-  ['Hosen', 'Fjällräven Vidda Pro', 'Fjällräven Vidda Pro', /fjall ?raven/, /vidda/, 'Knie und Gesäß auf dünne Stellen prüfen.', /short/],
-  ['Hosen', 'Arc\'teryx Gamma Hose', 'Arcteryx Gamma Pant', /arc.?teryx/, /gamma.*(pant|hose|broek)|(pant|hose|broek).*gamma/, 'Knie und Beinenden zeigen lassen.'],
-  ['Hosen', 'Levi\'s 501', 'Levis 501 Jeans', /levi/, /501/, 'Alte Größen fallen klein aus. Maße in cm erfragen.', /short|rock|skirt|jupe/],
-  ['Hemden', 'Ralph Lauren Oxford Hemd', 'Ralph Lauren Oxford Hemd', /ralph lauren/, /oxford/, 'Kragen und Manschetten auf Gelbstich und Abrieb prüfen.'],
-  ['Schuhe', 'Red Wing Moc Toe', 'Red Wing Moc Toe', /red wing/, /moc|\b875\b/, 'Sohle und Ferse zeigen lassen. Rissiges Leder lässt sich nicht retten.'],
-  ['Schuhe', 'Paraboot Michael und Chambord', 'Paraboot Michael', /paraboot/, /micha?el|chambord/, 'Sohle und Ferse zeigen lassen, sie lassen sich neu besohlen.'],
-  ['Schuhe', 'New Balance 991v2', 'New Balance 991v2', /new balance/, /991 ?v2/, 'Wird gefälscht. Foto vom Etikett unter der Zunge verlangen.'],
-  ['Schuhe', 'Salomon XT-6', 'Salomon XT-6', /salomon/, /xt.?6/, 'Profil und Ferse innen ansehen.'],
-  ['Schuhe', 'Dr. Martens Made in England', 'Dr Martens Made in England', /martens/, /1460|1461|chelsea/, 'Prägung „Made in England“ auf der Sohle zeigen lassen.'],
-  ['Schuhe', 'Birkenstock Boston', 'Birkenstock Boston', /birkenstock/, /boston/, 'Foto vom Fußbett verlangen: Tiefe Abdrücke drücken den Preis.', /\beva\b/],
-].map(([art, name, suche, marke, muss, tipp, nicht]) => ({ art, name, suche, marke, muss, tipp, nicht }));
+  ['Nike', 'Nike Dunk Low', NIKE, /dunk.*low|low.*dunk/, /\bsb\b/],
+  ['Nike', 'Nike SB Dunk', NIKE, /\bsb\b.*dunk|dunk.*\bsb\b/],
+  ['Nike', 'Nike Air Max 1', NIKE, /air ?max ?1\b/],
+  ['Nike', 'Nike Air Max 90', NIKE, /air ?max ?90/],
+  ['Nike', 'Nike Air Max 95', NIKE, /air ?max ?95/],
+  ['Nike', 'Nike Air Max 97', NIKE, /air ?max ?97/],
+  ['Nike', 'Nike Air Max Plus TN', NIKE, /air ?max ?plus|\btn\b/],
+  ['Nike', 'Nike Zoom Vomero 5', NIKE, /vomero ?5/],
+  ['Nike', 'Nike P-6000', NIKE, /p.?6000/],
+  ['Nike', 'Nike Shox TL', NIKE, /shox/],
+  ['Jordan', 'Air Jordan 1 High', JORDAN, /jordan ?1\b.*(high|\bog\b)|(high|\bog\b).*jordan ?1\b/, /\blow\b|\bmid\b/],
+  ['Jordan', 'Air Jordan 1 Low', JORDAN, /jordan ?1\b.*low|low.*jordan ?1\b/],
+  ['Jordan', 'Air Jordan 3', JORDAN, /jordan ?(retro ?)?3\b/],
+  ['Jordan', 'Air Jordan 4', JORDAN, /jordan ?(retro ?)?4\b/],
+  ['adidas', 'adidas Samba OG', ADIDAS, /samba/],
+  ['adidas', 'adidas Gazelle Indoor', ADIDAS, /gazelle/],
+  ['adidas', 'adidas Handball Spezial', ADIDAS, /spezial/],
+  ['adidas', 'adidas Campus 00s', ADIDAS, /campus/],
+  ['adidas', 'adidas Yeezy Boost 350', /adidas|yeezy/, /350/],
+  ['New Balance', 'New Balance 550', NB, /\b550\b/],
+  ['New Balance', 'New Balance 2002R', NB, /2002 ?r/],
+  ['New Balance', 'New Balance 1906R', NB, /1906/],
+  ['New Balance', 'New Balance 9060', NB, /9060/],
+  ['New Balance', 'New Balance 990', NB, /\b990/],
+  ['Asics', 'Asics Gel Kayano 14', ASICS, /kayano ?14/],
+  ['Asics', 'Asics Gel 1130', ASICS, /1130/],
+  ['Asics', 'Asics GT 2160', ASICS, /2160/],
+  ['Asics', 'Asics Gel NYC', ASICS, /\bnyc\b/],
+  ['Salomon', 'Salomon XT-6', /salomon/, /xt.?6/],
+  ['Salomon', 'Salomon ACS Pro', /salomon/, /\bacs\b/],
+  ['Weitere', 'Onitsuka Tiger Mexico 66', /onitsuka|asics/, /mexico ?66/],
+  ['Weitere', 'Puma Speedcat', /puma/, /speed ?cat/],
+  ['Weitere', 'Autry Medalist', /autry/, /medalist/],
+  ['Weitere', 'Golden Goose Superstar', /golden goose/, /super ?star/],
+  ['Weitere', 'Common Projects Achilles', /common projects/, /achilles/],
+].map(([art, name, marke, modell, nicht]) => ({ art, name, marke, modell, nicht, tipp: TIPPS[art] }));
 
-const SCHROTT = /\bstyle\b|rework|upcycl|inspired|repli[ck]|\brep\b|kopie|\bfake\b|defekt|kaputt|beschadigt|bastler|kinder|\bkids?\b|enfant|bambin|junior|\bboys?\b|\bgirls?\b|jungen|madchen|\d ?(jahre|ans|years|yrs|anni)\b|k rainforest|difett|defaut|defect|flecken|\btach|\btrous?\b|locher|macchi|\bstain|damage|beschadig|drop ?\d|patchwork|t(ee)?-?shirt|retouch|\bhut\b|\bhat\b|cappello|mutze|bonnet|schnursenkel|lacci|lacets|porte.?cles|poncho|anknopf|\blot/;
-// Kindergrößen und sehr kleine Größen wird man schlecht wieder los
-const KLEIN = /Jahre|Monate|\bX+S\b|^(1\d|2\d|3[0-5])([.,]\d)?$/;
 const schlicht = s => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’´`]/g, '\'').toLowerCase();
 const klartext = s => s.replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n))
   .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+
+/* ---- Suchseite ---- */
 
 /** Anzeigen aus einer Suchseite. Alles Wichtige steht im Bildtext: Titel, marke, zustand, größe, Preis, Preis mit Käuferschutz. */
 export function lies(html) {
@@ -60,20 +81,30 @@ export function lies(html) {
   });
 }
 
+const KINDER = /kinder|\bkids?\b|enfant|garcon|fille\b|bambin|junior|\bboys?\b|\bgirls?\b|toddler|\bbaby|\b(gs|td|ps)\b/;
+const ANDERES = /poster|anhanger|porte.?cles|\blego\b|schnursenkel|\blaces\b|lacets|lacci|einlegesohle|insole|nur (der )?karton|box only|only box|scatola vuota|golf|cleat|custom|\blot\b/;
+const FALSCH = /repli[ck]|\brep\b|\breps\b|\bfakes?\b|\b1 ?: ?1\b|inspired|kopie|\bcopy\b|mirror quality|\bua\b/;
+
+/** Passt die Anzeige zum gesuchten Modell, und ist es ein Paar in Erwachsenengröße? */
 export function passt(a, s) {
-  const titel = schlicht(a.titel);
-  return s.marke.test(schlicht(a.marke)) && s.marke.test(titel) && s.muss.test(titel) && !s.nicht?.test(titel) && !SCHROTT.test(titel) && !KLEIN.test(a.groesse);
+  const titel = schlicht(a.titel), groesse = Number(a.groesse.replace(',', '.'));
+  return s.marke.test(schlicht(a.marke)) && s.modell.test(titel) && !s.nicht?.test(titel) && groesse >= 36 && groesse <= 49
+    && ![KINDER, ANDERES, FALSCH, KAPUTT].some(r => r.test(titel));
 }
 
-/** wert = mittlerer Angebotspreis, tief = Grenze zum billigsten Zehntel. Zu wenige Vergleiche: beides 0, also keine Deals. */
+/* ---- Vergleich mit anderen Angeboten ---- */
+
+export const klasse = a => a.zustand.startsWith('Neu') ? 'neu' : 'gut'; // neue Paare kosten deutlich mehr als getragene
+
+/** wert = mittlerer Angebotspreis, tief = Grenze zu den billigsten. proben braucht die Seite für den Preisvergleich. */
 export function marktwert(anzeigen) {
-  const p = anzeigen.map(a => a.preis).sort((a, b) => a - b), n = p.length;
-  return n < MIN_VERGLEICHE ? { wert: 0, tief: 0, anzahl: n } : { wert: p[n >> 1], tief: p[Math.floor(n * SELTEN)], anzahl: n };
+  const proben = anzeigen.map(a => [a.preis, a.groesse, a.id]).sort((a, b) => a[0] - b[0]), n = proben.length;
+  return n < MIN_VERGLEICHE ? { wert: 0, tief: 0, proben } : { wert: proben[n >> 1][0], tief: proben[Math.floor(n * SELTEN)][0], proben };
 }
 
-export function bewerte(a, { wert, tief }) {
-  const vk = wert * (1 - ABSCHLAG), kosten = a.mitSchutz + VERSAND, gewinn = vk - kosten;
-  return { vk, kosten, gewinn, lohnt: a.preis <= tief && gewinn >= Math.max(MIN_GEWINN, kosten * AUFSCHLAG), verdacht: a.preis < wert * 0.2 };
+export function bewerte(a, { wert, tief }, versand = VERSAND) {
+  const vk = wert * (1 - ABSCHLAG), kosten = a.mitSchutz + versand, gewinn = vk - kosten;
+  return { vk, kosten, gewinn, lohnt: a.preis <= tief && gewinn >= Math.max(MIN_GEWINN, kosten * AUFSCHLAG) };
 }
 
 /** Höchster Anzeigenpreis, der sich lohnen kann: nur Filter für die Suche, genau rechnet bewerte(). */
@@ -82,46 +113,129 @@ export const kaufBis = ({ wert, tief }) => {
   return Math.floor(Math.min(tief, (Math.min(vk - MIN_GEWINN, vk / (1 + AUFSCHLAG)) - 0.7 - VERSAND) / 1.05));
 };
 
-const beste = (a, b) => a.verdacht - b.verdacht || b.gewinn - a.gewinn;
+/* ---- Qualität aus der einzelnen Anzeige ---- */
+
+const TAGE = { Sek: 0, Min: 0, h: 0, Tag: 1, Woche: 7, Monat: 30, Jahr: 365 };
+
+export function liesAnzeige(html) {
+  let produkt = {};
+  for (const [, j] of html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)) {
+    try { const o = JSON.parse(j); if (o['@type'] === 'Product') produkt = o; } catch { /* anderes Skript */ }
+  }
+  const alter = html.match(/itemProp="upload_date"><span[^>]*>([^<]+)</)?.[1] ?? '';
+  const einheit = Object.keys(TAGE).find(e => new RegExp(`(^|\\s)${e}`).test(alter)); // "35 Min.", "3 h", "7 Wochen"
+  const [, sterne, rest] = html.match(/aria-label="Mitglied mit ([\d.]+) von 5 Sternen bewertet"(.{0,9000})/s) ?? [];
+  return {
+    da: produkt.offers?.availability === 'InStock',
+    text: produkt.description ?? '',
+    fotos: new Set([...html.matchAll(/data-testid="item-photo-(\d+)"/g)].map(m => m[1])).size,
+    tage: einheit ? (parseInt(alter) || 1) * TAGE[einheit] : null,
+    versand: Number(html.match(/item-shipping-banner-price">\D*(\d+,\d\d)/)?.[1].replace(',', '.')) || null,
+    sterne: sterne ? Number(sterne) : null,
+    bewertungen: Number(rest?.match(/>(\d+)</)?.[1] ?? 0),
+  };
+}
+
+// Beschreibungen kommen auf Deutsch, Englisch, Französisch, Italienisch, Niederländisch und Spanisch
+const VERNEINT = /\b(kein\w*|ohne|nicht|no|not|non|without|sans|aucun\w*|pas|senza|nessun\w*|zonder|geen|niet|sin|ningun\w*)\b[^.,;:!?\n]*/g;
+const KAUM = /\b(kaum|presque|quasi|barely|hardly|nauwelijks|apenas)\b[^.,;:!?\n]*/g;
+const KAPUTT = /\bloch\b|locher|\btrou(s|e|es)?\b|\bbuc(o|hi)\b|\bholes?\b|\brisse?\b|gerissen|dechir|strappat|\btorn\b|ripped|lost sich|ablos|decoll|scollat|sole separat|kaputt|defekt|\bcasse|\brott[oaie]\b|\bbroken|einzelner schuh|single shoe|geklebt|recoll|reglued|geruch|\bsmell|beschadig|damage/;
+const MAENGEL = [
+  [1, 'Gebrauchsspuren', /gebrauchsspur|tragespur|signs? of (wear|use)|traces? d.?(usure|utilisation|usage)|segni d.{0,4}(usura|utilizzo|uso)|gebruikssporen|draagsporen|signos de uso|senales de uso/],
+  [2, 'Abgelaufen', /abgelaufen|abgenutzt|abrieb|consumat|usurat|worn (out|down)|heel drag|versleten|desgast/],
+  [2, 'Vergilbt', /vergilb|gelbstich|gelblich|\bjauni|yellow(ing|ed)|ingiallit|vergeeld|amarillent/],
+  [2, 'Kleine Fehler', /defect|difett|defaut|imperfect|schonheitsfehler/],
+  [2, 'Flecken', /fleck|\btaches?\b|macchi|\bstain|\bvlek|manchas?\b/],
+  [1, 'Knicke im Material', /\bknick|\bfalten|creas|\bplis\b|pieghe|vouwen/],
+  [1, 'Farbe verblasst', /verfarb|ausgeblichen|decolor|scolorit|faded|verkleur/],
+];
+const PLUS = [
+  ['Mit Originalkarton', /\bovp\b|karton|\bbox\b|\bboite|scatola|\bdoos\b|\bcaja\b/],
+  ['Mit Kaufbeleg', /rechnung|kassenbon|quittung|kaufbeleg|facture|ticket de caisse|receipt|invoice|scontrino|fattura|bonnetje|factura/],
+  ['Kaum getragen', /\b(1|2|ein|zwei) ?(x|mal) .{0,12}getragen|kaum getragen|nur einmal|ungetragen|nie getragen|wie neu|jamais port|port\w* (1|2|une|deux) fois|comme neu|\bmai (usat|indossat|mess)|come nuov|(never|barely|hardly) worn|worn (once|twice)|like new|brand new|deadstock|nooit gedragen|als nieuw|como nuev/],
+];
+
+/** Punkte von 1 bis 10 mit Gründen. raus = Grund, warum die Anzeige gar nicht gezeigt wird. Fotos ansehen kann der Bot nicht. */
+export function qualitaet(zustand, d) {
+  const roh = schlicht(d.text), text = roh.replace(VERNEINT, ' ');
+  const raus = !d.da ? 'verkauft' : d.tage > MAX_TAGE ? 'steht zu lange' : d.sterne !== null && d.sterne < 4.5 ? 'Verkäufer schlecht bewertet'
+    : FALSCH.test(text) || /(nicht|keine?|not|non|pas|geen) (das |die |un )?(original|authenti|echt)/.test(roh) ? 'Fälschung' : KAPUTT.test(text) ? 'kaputt' : null;
+  let punkte = zustand === 'Neu, mit Etikett' ? 7 : zustand.startsWith('Neu') ? 6 : 5;
+  const gut = [], schlecht = [];
+  for (const [name, r] of PLUS) if (r.test(text)) { punkte++; gut.push(name); }
+  const maengel = text.replace(KAUM, ' ');
+  for (const [minus, name, r] of MAENGEL) if (r.test(maengel)) { punkte -= minus; schlecht.push(name); }
+  if (d.fotos >= 5) { punkte++; gut.push('Viele Fotos'); } else if (d.fotos <= 2) { punkte--; schlecht.push('Kaum Fotos'); }
+  if (roh.trim().length < 20) { punkte--; schlecht.push('Kaum beschrieben'); }
+  if (d.sterne >= 4.8 && d.bewertungen >= 20) { punkte++; gut.push('Verkäufer sehr gut bewertet'); } else if (d.sterne === null) { punkte--; schlecht.push('Verkäufer ohne Bewertungen'); }
+  punkte = Math.max(1, Math.min(10, punkte));
+  return { raus: raus ?? (punkte < MIN_QUALITAET ? 'Qualität zu schlecht' : null), punkte, gut, schlecht };
+}
+
+/* ---- Ablauf ---- */
 
 export class Sperre extends Error {}
-export async function hole(suche, mehr) {
+async function hole(url) {
   await new Promise(r => setTimeout(r, PAUSE));
-  const url = 'https://www.vinted.de/catalog?' + new URLSearchParams([['search_text', suche], ['currency', 'EUR'],
-    ['status_ids[]', 6], ['status_ids[]', 1], ['status_ids[]', 2], ...mehr]); // nur neu (6, 1) und sehr gut (2)
   const r = await fetch(url, { headers: { 'user-agent': 'deal-finder/1.0', 'accept-language': 'de' }, signal: AbortSignal.timeout(30000) });
   if (r.status === 403 || r.status === 429) throw new Sperre(`Vinted lehnt ab (${r.status})`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return lies(await r.text());
+  return r.text();
 }
+const STATUS = { neu: [6, 1], gut: [2] }; // neu mit und ohne Etikett, sehr gut
+const suchLink = (name, klassen, mehr = []) => 'https://www.vinted.de/catalog?' + new URLSearchParams([['search_text', name], ['currency', 'EUR'],
+  ...klassen.flatMap(k => STATUS[k]).map(n => ['status_ids[]', n]), ...mehr]);
+
+const rang = d => d.gewinn * (d.qualitaet?.punkte ?? 10);
 
 export async function runde(alt, { holen = hole, jetzt = Date.now(), suchen = SUCHEN } = {}) {
+  if (alt.version !== VERSION) alt = {};
   if (alt.sperre && jetzt - alt.sperre < SPERRPAUSE) return alt;
-  const markt = { ...alt.markt }, deals = [], fertig = new Set(), seit = new Map((alt.deals ?? []).map(d => [d.id, d.seit]));
-  let geprueft = 0, sperre;
+  const markt = {}, anzeigen = {}, deals = [], fertig = new Set(), vorher = new Map((alt.deals ?? []).map(d => [d.id, d.seit]));
+  let geprueft = 0, geoeffnet = 0, sperre;
   for (const s of suchen) {
+    markt[s.name] = alt.markt?.[s.name];
+    if (sperre) continue;
     try {
       if (!(jetzt - markt[s.name]?.zeit < TAG)) {
-        markt[s.name] = { ...marktwert((await holen(s.suche, [])).filter(a => passt(a, s))), zeit: jetzt };
+        const m = { zeit: jetzt };
+        for (const k of ['neu', 'gut']) m[k] = marktwert(lies(await holen(suchLink(s.name, [k]))).filter(a => passt(a, s)));
+        markt[s.name] = m;
       }
-      const m = markt[s.name], bis = kaufBis(m);
-      if (bis > 0) {
-        const neu = await holen(s.suche, [['price_to', bis], ['order', 'newest_first']]);
-        geprueft += neu.length;
-        deals.push(...neu.filter(a => passt(a, s) && !deals.some(d => d.id === a.id)).map(a => ({ ...a, ...bewerte(a, m),
-          name: s.name, art: s.art, tipp: s.tipp, wert: m.wert, anzahl: m.anzahl, seit: seit.get(a.id) ?? jetzt })).filter(d => d.lohnt).sort(beste).slice(0, PRO_SUCHE));
+      const m = markt[s.name], bis = Math.max(kaufBis(m.neu), kaufBis(m.gut));
+      const neu = bis > 0 ? lies(await holen(suchLink(s.name, ['neu', 'gut'], [['price_to', bis], ['order', 'newest_first']]))) : [];
+      geprueft += neu.length;
+      const kandidaten = neu.filter(a => passt(a, s)).map(a => ({ ...a, ...bewerte(a, m[klasse(a)]) })).filter(a => a.lohnt).sort((a, b) => rang(b) - rang(a));
+      let funde = 0, offen = NEU_GEPRUEFT;
+      for (const a of kandidaten) {
+        if (funde >= PRO_SUCHE) break;
+        let d = alt.anzeigen?.[a.id];
+        if (!d) {
+          if (!offen) continue;
+          offen--; geoeffnet++;
+          try { const { tage, ...x } = liesAnzeige(await holen(a.link)); d = { ...x, online: tage === null ? null : jetzt - tage * TAG }; }
+          catch (e) { if (e instanceof Sperre) throw e; console.log(`${a.link}: ${e.message}`); continue; }
+        }
+        anzeigen[a.id] = d;
+        const q = qualitaet(a.zustand, { ...d, tage: d.online === null ? null : (jetzt - d.online) / TAG }), b = bewerte(a, m[klasse(a)], d.versand ?? VERSAND);
+        if (q.raus || !b.lohnt || deals.some(x => x.id === a.id)) continue;
+        funde++;
+        deals.push({ ...a, ...b, name: s.name, art: s.art, tipp: s.tipp, klasse: klasse(a), qualitaet: q, sterne: d.sterne, bewertungen: d.bewertungen,
+          verdacht: a.preis < m[klasse(a)].wert * 0.25, online: d.online, seit: vorher.get(a.id) ?? jetzt });
       }
       fertig.add(s.name);
     } catch (e) {
       console.log(`${s.name}: ${e.message}`);
-      if (e instanceof Sperre) { sperre = jetzt; break; }
+      if (e instanceof Sperre) sperre = jetzt;
     }
   }
   // Was diesmal nicht durchsucht werden konnte, bleibt vom letzten Mal stehen
-  deals.push(...(alt.deals ?? []).filter(d => suchen.some(s => s.name === d.name) && !fertig.has(d.name) && !deals.some(n => n.id === d.id)));
+  for (const d of alt.deals ?? []) {
+    if (suchen.some(s => s.name === d.name) && !fertig.has(d.name) && !deals.some(n => n.id === d.id)) { deals.push(d); anzeigen[d.id] = alt.anzeigen[d.id]; }
+  }
   // 0 Anzeigen insgesamt heißt: Vinted hat die Seite umgebaut, nicht: es gibt nichts
   const stand = geprueft ? jetzt : alt.stand;
-  return { stand, sperre, geprueft, suchen: fertig.size, markt, deals: deals.sort(beste) };
+  return { version: VERSION, stand, sperre, geprueft, geoeffnet, suchen: fertig.size, markt, anzeigen, deals: deals.sort((a, b) => a.verdacht - b.verdacht || rang(b) - rang(a)) };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
@@ -130,5 +244,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try { alt = JSON.parse(await readFile(datei, 'utf8')); } catch { /* erster Lauf */ }
   const neu = await runde(alt);
   await writeFile(datei, JSON.stringify(neu));
-  console.log(`${neu.suchen} von ${SUCHEN.length} Suchen, ${neu.geprueft} Anzeigen geprüft, ${neu.deals.length} Deals${neu.sperre ? ', gesperrt' : ''}`);
+  console.log(`${neu.suchen} von ${SUCHEN.length} Suchen, ${neu.geprueft} Anzeigen verglichen, ${neu.geoeffnet} geöffnet, ${neu.deals.length} Deals${neu.sperre ? ', gesperrt' : ''}`);
 }

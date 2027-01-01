@@ -12,7 +12,7 @@ permissions:
 jobs:
   suche:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - run: node deal-bot/test.mjs
