@@ -8,7 +8,7 @@ const MIN_GEWINN = 15, AUFSCHLAG = 0.4; // mindestens 15 € und 40 % auf die Ko
 const ABSCHLAG = 0.2;                   // verkauft wird meist unter dem Angebotspreis
 const VERSAND = 3.5, MIN_VERGLEICHE = 20;
 const SELTEN = 0.1;                     // nur das billigste Zehntel: Was viele so anbieten, ist der normale Preis und kein Deal
-const PRO_SUCHE = 5;                    // nur die besten Funde je Suche
+const PRO_SUCHE = 12;                   // nur die besten Funde je Suche
 const PAUSE = 2500, TAG = 864e5, SPERRPAUSE = 6 * 36e5;
 
 const WESTE = /weste|\bvest\b|gilet|sans manche|smanicato|bodywarmer|mouwloos|chaleco/;

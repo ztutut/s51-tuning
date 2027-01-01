@@ -48,7 +48,13 @@ h1{font-size:clamp(40px,11.500vw,84px);font-weight:900;font-stretch:112%;line-he
 .warn{font-size:14px;font-weight:700;color:var(--rot)}
 .top .warn{color:inherit;text-decoration:underline}
 .leer{padding:28px 0;font-size:18px;max-width:46ch}
-footer{background:#f1f1f1;padding:26px 0 calc(34px + env(safe-area-inset-bottom))}footer .breit{display:grid;gap:10px}footer p{max-width:70ch}footer h2{font-size:22px;font-weight:800}
+/* Schwebt unten, damit er beim Scrollen immer erreichbar ist */
+#mehr{position:fixed;z-index:1;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:54px;padding:0 24px;border:3px solid #fff;background:var(--rot);color:#fff;font:700 18px/1 Archivo,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+#mehr:hover{background:#b80f07}#mehr svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6}
+#mehr[aria-busy=true] svg{animation:dreh .8s linear infinite}@keyframes dreh{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#mehr svg{animation:none!important}}
+.leer button{display:block;min-height:48px;margin-top:16px;padding:0 20px;border:0;background:var(--ink);color:#fff;font:700 17px/1 Archivo,system-ui,sans-serif;cursor:pointer}
+footer{background:#f1f1f1;padding:26px 0 calc(96px + env(safe-area-inset-bottom))}footer .breit{display:grid;gap:10px}footer p{max-width:70ch}footer h2{font-size:22px;font-weight:800}
 @media(min-width:760px){
  .top{grid-template-columns:270px minmax(0,1fr);gap:20px 44px;grid-template-rows:1fr auto}.top .bild{grid-row:1/3}.los{grid-column:2;justify-self:start;padding:0 34px;margin:0}
  .top .rechnung{max-width:430px;font-size:18px}.top .stern{width:118px;height:118px;font-size:14px;right:-34px}.top .stern b{font-size:27px}
@@ -67,6 +73,7 @@ footer{background:#f1f1f1;padding:26px 0 calc(34px + env(safe-area-inset-bottom)
   <div id="top"></div>
 </div></header>
 <main class="breit liste" id="liste"></main>
+<button id="mehr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.400-5.700M20 3v5h-5"/></svg>Neue Funde zeigen</button>
 <footer><div class="breit">
   <h2>So rechnet der Bot</h2>
   <p>Er vergleicht jeden Fund mit dem mittleren Angebotspreis ähnlicher Teile auf Vinted und zieht 20 % ab, weil meist unter dem Angebotspreis verkauft wird. Vom Gewinn sind Käuferschutz und 3,50 € Versand schon abgezogen, Steuern nicht.</p>
@@ -84,7 +91,10 @@ const vor = t => { const m = Math.round((t - Date.now()) / 6e4); return m > -1 ?
 const ORDNUNG = { gewinn: (a, b) => a.verdacht - b.verdacht || b.gewinn - a.gewinn, neu: (a, b) => b.seit - a.seit, preis: (a, b) => a.kosten - b.kosten };
 const zacken = Array.from({ length: 32 }, (_, i) => { const r = i % 2 ? 41 : 50, w = i * Math.PI / 16; return `${(50 + r * Math.cos(w)).toFixed(1)}% ${(50 + r * Math.sin(w)).toFixed(1)}%`; }).join();
 document.head.append(Object.assign(document.createElement('style'), { textContent: `.stern{clip-path:polygon(${zacken})}` }));
-let daten, art = 'Alles';
+const KEY = 'deal-finder-gesehen', PRO_SEITE = 12;
+let daten, art = 'Alles', gezeigt, gesehen = new Set();
+try { gesehen = new Set(JSON.parse(localStorage.getItem(KEY))); } catch { /* privater Modus: merkt sich nichts */ }
+const merke = () => { try { localStorage.setItem(KEY, JSON.stringify([...gesehen])); } catch { /* s. o. */ } };
 
 const bild = d => `<span class="bild"><img src="${esc(d.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="stern">ca.<b>+${Math.round(d.gewinn)} €</b>Gewinn</span></span>`;
 const rechnung = d => `<dl class="rechnung"><dt>Kaufen gesamt</dt><dd>${euro(d.kosten)}</dd><dt>Verkaufen ca.</dt><dd>${Math.round(d.vk)} €</dd></dl>`;
@@ -94,10 +104,14 @@ const ziel = d => `href="${esc(d.link)}" target="_blank" rel="noopener noreferre
 
 function zeige() {
   const max = Number($('max').value);
-  const [top, ...rest] = daten.deals.filter(d => (art === 'Alles' || d.art === art) && d.kosten <= max).sort(ORDNUNG[$('sort').value]);
+  const passend = daten.deals.filter(d => (art === 'Alles' || d.art === art) && d.kosten <= max);
+  gezeigt = passend.filter(d => !gesehen.has(d.id)).sort(ORDNUNG[$('sort').value]).slice(0, PRO_SEITE);
+  const [top, ...rest] = gezeigt;
   $('top').innerHTML = top ? `<a class="top" ${ziel(top)}>${bild(top)}
     <div><span class="art">${esc(top.name)}</span><h2>${esc(top.titel)}</h2><p>${info(top)}</p>${warn(top)}${rechnung(top)}<p class="klein">${esc(top.tipp)} Gefunden ${vor(top.seit)}.</p></div>
-    <span class="los">Auf Vinted ansehen</span></a>` : '<p class="leer">Gerade nichts dabei. Wähle mehr aus oder schau später wieder rein, der Bot sucht weiter.</p>';
+    <span class="los">Auf Vinted ansehen</span></a>` : passend.length ? '<div class="leer">Du hast alle Funde gesehen. Der Bot sucht etwa zweimal pro Stunde nach neuen.<button id="vorn">Von vorn anfangen</button></div>'
+    : '<p class="leer">Gerade nichts dabei. Wähle mehr aus oder schau später wieder rein, der Bot sucht weiter.</p>';
+  $('vorn')?.addEventListener('click', () => { for (const d of passend) gesehen.delete(d.id); merke(); kopf(); zeige(); });
   $('liste').innerHTML = rest.map(d => `<a class="fund" ${ziel(d)}>${bild(d)}
     <div><span class="art">${esc(d.name)}</span><h3>${esc(d.titel)}</h3><p class="klein">${info(d)}</p>${warn(d)}${rechnung(d)}<p class="klein">${esc(d.tipp)} Gefunden ${vor(d.seit)}.</p></div></a>`).join('');
 }
@@ -106,8 +120,9 @@ function kopf() {
   const arten = ['Alles', ...new Set(daten.deals.map(d => d.art))];
   if (!arten.includes(art)) art = 'Alles';
   $('arten').innerHTML = arten.map(a => `<button aria-pressed="${a === art}">${esc(a)}</button>`).join('');
+  const neu = daten.deals.filter(d => !gesehen.has(d.id)).length;
   $('stand').innerHTML = daten.sperre ? '<strong>Vinted hat den Bot ausgesperrt.</strong> Er versucht es nach ein paar Stunden wieder. Bis dahin siehst du die letzten Funde.'
-    : `<strong>${daten.deals.length} Funde.</strong> Zuletzt gesucht ${vor(daten.stand)}, dabei ${daten.geprueft.toLocaleString('de-DE')} Anzeigen geprüft.`;
+    : `<strong>${daten.deals.length} Funde${neu < daten.deals.length ? `, ${neu} davon noch nicht gesehen` : ''}.</strong> Zuletzt gesucht ${vor(daten.stand)}, dabei ${daten.geprueft.toLocaleString('de-DE')} Anzeigen geprüft.`;
 }
 
 async function lade() {
@@ -116,7 +131,10 @@ async function lade() {
     if (r.status === 404) { $('stand').textContent = 'Der Bot hat noch nicht gesucht. Schau in ein paar Minuten wieder rein.'; return; }
     if (!r.ok) throw new Error(r.status);
     daten = await r.json();
-    kopf(); zeige();
+    const da = new Set(daten.deals.map(d => d.id));
+    gesehen = new Set([...gesehen].filter(id => da.has(id))); // Verkauftes vergessen, sonst wächst die Liste ewig
+    kopf();
+    if (!gezeigt) zeige(); // später nicht ungefragt umsortieren, dafür gibt es den Knopf
   } catch { if (!daten) $('stand').textContent = 'Die Funde lassen sich gerade nicht laden. Prüfe deine Verbindung und lade die Seite neu.'; }
 }
 $('arten').addEventListener('click', e => {
@@ -126,6 +144,17 @@ $('arten').addEventListener('click', e => {
   zeige();
 });
 for (const id of ['sort', 'max']) $(id).addEventListener('change', () => daten && zeige());
+$('mehr').addEventListener('click', async e => {
+  const knopf = e.currentTarget;
+  if (knopf.ariaBusy === 'true') return;
+  knopf.ariaBusy = 'true';
+  for (const d of gezeigt ?? []) gesehen.add(d.id);
+  merke();
+  await lade();
+  if (daten) { kopf(); zeige(); }
+  knopf.ariaBusy = 'false';
+  scrollTo(0, 0);
+});
 setInterval(lade, 5 * 6e4);
 document.addEventListener('visibilitychange', () => document.hidden || lade());
 lade();

@@ -4,6 +4,7 @@ on:
     - cron: '11,41 * * * *'
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['deal-bot/*.mjs', '.github/workflows/deal-bot.yml']
 concurrency: deal-bot
 permissions:
