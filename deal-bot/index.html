@@ -30,7 +30,7 @@ h1{font-size:clamp(40px,11.500vw,84px);font-weight:900;font-stretch:112%;line-he
 .bild{position:relative;display:block;aspect-ratio:31/43;background:#cfcfcf}
 .bild img{width:100%;height:100%;object-fit:cover;display:block}
 .stern{position:absolute;right:-10px;bottom:-12px;width:84px;height:84px;display:grid;place-content:center;text-align:center;background:var(--rot);color:#fff;font-size:12px;font-weight:600;line-height:1.1;transform:rotate(-9deg)}
-.stern b{font-size:23px;font-weight:900;letter-spacing:-.03em;display:block}
+.stern b{font-size:19px;font-weight:900;letter-spacing:-.03em;display:block}
 .art{font-size:14px;font-weight:600;color:var(--mute)}.top .art{color:inherit}
 .top h2{font-size:clamp(21px,5.400vw,44px);font-weight:800;line-height:1.08;letter-spacing:-.01em;margin:4px 0 8px;overflow-wrap:break-word}
 .rechnung{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:0;font-variant-numeric:tabular-nums}
@@ -41,7 +41,7 @@ h1{font-size:clamp(40px,11.500vw,84px);font-weight:900;font-stretch:112%;line-he
 
 .liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 36px;padding-top:8px;padding-bottom:28px}
 .fund{display:grid;grid-template-columns:122px minmax(0,1fr);gap:20px;padding:22px 0;border-bottom:1px solid var(--linie);text-decoration:none;align-items:start}
-.fund .stern{width:72px;height:72px;font-size:11px;right:-14px;bottom:-14px}.fund .stern b{font-size:19px}
+.fund .stern{width:72px;height:72px;font-size:11px;right:-14px;bottom:-14px}.fund .stern b{font-size:16px}
 .fund h3{font-size:18px;font-weight:700;line-height:1.2;margin:2px 0 4px;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .fund:hover h3{text-decoration:underline}
 .klein{font-size:14px;color:var(--mute)}.top .klein{color:inherit;margin-top:10px}.fund .rechnung{font-size:15px;margin:6px 0}
@@ -51,7 +51,7 @@ h1{font-size:clamp(40px,11.500vw,84px);font-weight:900;font-stretch:112%;line-he
 footer{background:#f1f1f1;padding:26px 0 calc(34px + env(safe-area-inset-bottom))}footer .breit{display:grid;gap:10px}footer p{max-width:70ch}footer h2{font-size:22px;font-weight:800}
 @media(min-width:760px){
  .top{grid-template-columns:270px minmax(0,1fr);gap:20px 44px;grid-template-rows:1fr auto}.top .bild{grid-row:1/3}.los{grid-column:2;justify-self:start;padding:0 34px;margin:0}
- .top .rechnung{max-width:430px;font-size:18px}.top .stern{width:118px;height:118px;font-size:14px;right:-34px}.top .stern b{font-size:34px}
+ .top .rechnung{max-width:430px;font-size:18px}.top .stern{width:118px;height:118px;font-size:14px;right:-34px}.top .stern b{font-size:27px}
 }
 </style>
 </head>
@@ -87,7 +87,7 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 let daten, art = 'Alles';
 
 const bild = d => `<span class="bild"><img src="${esc(d.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="stern">ca.<b>+${Math.round(d.gewinn)} €</b>Gewinn</span></span>`;
-const rechnung = d => `<dl class="rechnung"><dt>Kaufen, alles drin</dt><dd>${euro(d.kosten)}</dd><dt>Verkaufen ca.</dt><dd>${Math.round(d.vk)} €</dd></dl>`;
+const rechnung = d => `<dl class="rechnung"><dt>Kaufen gesamt</dt><dd>${euro(d.kosten)}</dd><dt>Verkaufen ca.</dt><dd>${Math.round(d.vk)} €</dd></dl>`;
 const info = d => esc([d.groesse && `Größe ${d.groesse}`, d.zustand].filter(Boolean).join(', '));
 const warn = d => d.verdacht ? '<p class="warn">Verdächtig billig, genau prüfen</p>' : '';
 const ziel = d => `href="${esc(d.link)}" target="_blank" rel="noopener noreferrer"`;
